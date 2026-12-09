@@ -3,7 +3,7 @@
  "short_name": "J^C Finansial",
  "description": "Catatan keuangan pribadi, tambang rakyat, crypto, dan emas.",
  "lang": "id",
- "start_url": "./index.html",
+ "start_url": "./",
  "scope": "./",
  "display": "standalone",
  "orientation": "portrait",
@@ -27,7 +27,7 @@
    "purpose": "maskable"
   }
  ],
- "id": "./index.html",
+ "id": "./",
  "categories": [
   "finance",
   "business",
