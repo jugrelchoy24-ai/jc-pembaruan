@@ -1,16 +1,16 @@
 {
- "patches": [
-  {
-   "id": "penanda-otomatis",
-   "judul": "Penanda pembaruan otomatis",
-   "ringkasan": "Menambahkan satu baris emas di kartu Pembaruan dari Claude. Tidak menyentuh data.",
-   "kode": "setInterval(function(){var k=document.getElementById(\"pcKartu\");if(k&&!k.querySelector(\"[data-jcp-ok]\")){var h=k.querySelector(\"h3\");if(!h)return;var p=document.createElement(\"p\");p.setAttribute(\"data-jcp-ok\",\"1\");p.style.cssText=\"margin:6px 0;color:#B8860B;font-weight:700\";p.textContent=\"✓ Pembaruan otomatis aktif\";h.insertAdjacentElement(\"afterend\",p)}},700);"
-  },
-  {
-   "id": "keluar-masuk",
-   "judul": "Tombol Keluar",
-   "ringkasan": "Menambahkan tombol Keluar di bagian atas yang mengunci aplikasi (layar Masuk). Ketuk dua kali. Tidak menyentuh data.",
-   "kode": "(function(){\nif(window.__jcKeluar)return;window.__jcKeluar=1;\nvar armed=0,tm=null;\nfunction toast(t){var d=document.createElement(\"div\");d.style.cssText=\"position:fixed;left:12px;right:12px;top:calc(12px + env(safe-area-inset-top,0px));z-index:99999;background:#0A0A0A;color:#F5EFD8;border:1.5px solid #D4A017;border-radius:12px;padding:12px 14px;font:500 14px system-ui,sans-serif\";d.textContent=t;document.body.appendChild(d);setTimeout(function(){d.remove()},3500)}\nfunction lock(){\n if(!(window.JCENC&&JCENC.aktif())){toast(\"Keluar mengunci data dengan kata sandi. Aktifkan Enkripsi data di Pengaturan dulu.\");location.hash=\"#alat\";return}\n toast(\"Keluar… data tersimpan aman.\");\n setTimeout(function(){location.reload()},500);\n}\nfunction tap(el){\n if(!armed){armed=1;el.dataset.old=el.innerHTML;el.innerHTML='<span aria-hidden=\"true\">🔒</span>Ketuk lagi';clearTimeout(tm);tm=setTimeout(function(){armed=0;document.querySelectorAll(\"[data-keluar]\").forEach(function(x){x.innerHTML='<span aria-hidden=\"true\">🔒</span>Keluar'})},3000);return}\n armed=0;lock();\n}\nfunction pasang(){\n var mob=window.innerWidth<=820;\n [[\"nav\",1],[\"topnav\",0]].forEach(function(p){\n  var n=document.getElementById(p[0]);if(!n||n.querySelector(\"[data-keluar]\"))return;\n  var a=document.createElement(\"a\");a.href=\"#\";a.setAttribute(\"data-keluar\",\"1\");a.setAttribute(\"role\",\"button\");a.title=\"Keluar dan kunci aplikasi\";\n  a.innerHTML='<span aria-hidden=\"true\">🔒</span>Keluar';a.style.cssText=\"border:1.5px solid #D4A017\";\n  if(p[0]===\"nav\"&&mob&&n.firstChild)n.insertBefore(a,n.firstChild);else n.appendChild(a);\n });\n}\ndocument.addEventListener(\"click\",function(e){var a=e.target.closest&&e.target.closest(\"[data-keluar]\");if(!a)return;e.preventDefault();e.stopPropagation();tap(a)},true);\nsetInterval(pasang,600);pasang();\n})();\n"
-  }
- ]
+  "patches": [
+    {
+      "id": "penanda-otomatis",
+      "judul": "Penanda pembaruan otomatis",
+      "ringkasan": "Menambahkan satu baris emas di kartu Pembaruan dari Claude. Tidak menyentuh data.",
+      "kode": "setInterval(function(){var k=document.getElementById(\"pcKartu\");if(k&&!k.querySelector(\"[data-jcp-ok]\")){var h=k.querySelector(\"h3\");if(!h)return;var p=document.createElement(\"p\");p.setAttribute(\"data-jcp-ok\",\"1\");p.style.cssText=\"margin:6px 0;color:#B8860B;font-weight:700\";p.textContent=\"✓ Pembaruan otomatis aktif\";h.insertAdjacentElement(\"afterend\",p)}},700);"
+    },
+    {
+      "id": "keluar-masuk",
+      "judul": "Tombol Keluar",
+      "ringkasan": "Menambahkan tombol Keluar di bagian atas yang mengunci aplikasi (layar Masuk). Ketuk dua kali. Tidak menyentuh data.",
+      "kode": "(function(){\nif(window.__jcKeluar)return;window.__jcKeluar=1;\nvar armed=0,tm=null;\nfunction toast(t){var d=document.createElement(\"div\");d.style.cssText=\"position:fixed;left:12px;right:12px;top:calc(12px + env(safe-area-inset-top,0px));z-index:99999;background:#0A0A0A;color:#F5EFD8;border:1.5px solid #D4A017;border-radius:12px;padding:12px 14px;font:500 14px system-ui,sans-serif\";d.textContent=t;document.body.appendChild(d);setTimeout(function(){d.remove()},3500)}\nfunction lock(){\n if(!(window.JCENC&&JCENC.aktif())){toast(\"Keluar mengunci data dengan kata sandi. Aktifkan Enkripsi data di Pengaturan dulu.\");location.hash=\"#alat\";return}\n toast(\"Keluar… data tersimpan aman.\");\n setTimeout(function(){if(JCENC.kunci)JCENC.kunci();else location.reload()},500);\n}\nfunction tap(el){\n if(!armed){armed=1;el.dataset.old=el.innerHTML;el.innerHTML='<span aria-hidden=\"true\">🔒</span>Ketuk lagi';clearTimeout(tm);tm=setTimeout(function(){armed=0;document.querySelectorAll(\"[data-keluar]\").forEach(function(x){x.innerHTML='<span aria-hidden=\"true\">🔒</span>Keluar'})},3000);return}\n armed=0;lock();\n}\nfunction pasang(){\n var mob=window.innerWidth<=820;\n [[\"nav\",1],[\"topnav\",0]].forEach(function(p){\n  var n=document.getElementById(p[0]);if(!n||n.querySelector(\"[data-keluar]\"))return;\n  var a=document.createElement(\"a\");a.href=\"#\";a.setAttribute(\"data-keluar\",\"1\");a.setAttribute(\"role\",\"button\");a.title=\"Keluar dan kunci aplikasi\";\n  a.innerHTML='<span aria-hidden=\"true\">🔒</span>Keluar';a.style.cssText=\"border:1.5px solid #D4A017\";\n  if(p[0]===\"nav\"&&mob&&n.firstChild)n.insertBefore(a,n.firstChild);else n.appendChild(a);\n });\n}\ndocument.addEventListener(\"click\",function(e){var a=e.target.closest&&e.target.closest(\"[data-keluar]\");if(!a)return;e.preventDefault();e.stopPropagation();tap(a)},true);\nsetInterval(pasang,600);pasang();\n})();\n"
+    }
+  ]
 }

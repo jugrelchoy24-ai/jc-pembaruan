@@ -192,6 +192,12 @@ var KEYS=["jc_fin","jc_fin_lama","jc_fin_pra","jc_snap"],EK="jc_fin_enc",ITER=40
 var st={aktif:false,key:null,salt:null,iter:ITER,mem:{},tulis:false,kotor:false};
 var LS=window.localStorage,g0=Storage.prototype.getItem,s0=Storage.prototype.setItem,r0=Storage.prototype.removeItem;
 var enc=new TextEncoder(),dec=new TextDecoder();
+/* Sesi tetap terbuka saat halaman dimuat ulang: kunci (tidak bisa diekspor) disimpan di IndexedDB dan dihapus saat Keluar / Kunci. */
+function idb(){return new Promise(function(ok,no){try{var r=indexedDB.open("jc_sess",1);r.onupgradeneeded=function(){r.result.createObjectStore("s")};r.onsuccess=function(){ok(r.result)};r.onerror=function(){no(r.error)}}catch(e){no(e)}})}
+function sesTx(mode,fn){return idb().then(function(d){return new Promise(function(ok,no){var t=d.transaction("s",mode),q=fn(t.objectStore("s"));t.oncomplete=function(){ok(q&&q.result);d.close()};t.onerror=t.onabort=function(){no(t.error);d.close()}})})}
+function sesSimpan(){if(!st.key)return Promise.resolve();return sesTx("readwrite",function(s){return s.put({k:st.key,s:b64(st.salt),i:st.iter},"x")}).then(function(){try{sessionStorage.setItem("jc_ses","1")}catch(e){}}).catch(function(){})}
+function sesBaca(){return sesTx("readonly",function(s){return s.get("x")}).catch(function(){return null})}
+function sesHapus(){try{sessionStorage.removeItem("jc_ses")}catch(e){}return sesTx("readwrite",function(s){return s.delete("x")}).catch(function(){})}
 function b64(u){var s="";for(var i=0;i<u.length;i+=8000)s+=String.fromCharCode.apply(null,u.subarray(i,i+8000));return btoa(s)}
 function ub64(t){var s=atob(t),u=new Uint8Array(s.length);for(var i=0;i<s.length;i++)u[i]=s.charCodeAt(i);return u}
 function kunci(pw,salt,iter){return crypto.subtle.importKey("raw",enc.encode(pw),"PBKDF2",false,["deriveKey"]).then(function(m){return crypto.subtle.deriveKey({name:"PBKDF2",salt:salt,iterations:iter,hash:"SHA-256"},m,{name:"AES-GCM",length:256},false,["encrypt","decrypt"])})}
@@ -202,7 +208,7 @@ function simpanEnc(){
  if(!st.aktif)return Promise.resolve();
  if(st.tulis){st.kotor=true;return Promise.resolve()}
  st.tulis=true;
- return sandi(st.key,st.mem).then(function(b){s0.call(LS,EK,JSON.stringify(b));var e=document.getElementById("jcEncErr");if(e)e.remove();if(st.onw)try{st.onw()}catch(x){}}).catch(function(){galat("Gagal menyimpan data terenkripsi. Unduh cadangan sekarang.")}).then(function(){st.tulis=false;if(st.kotor){st.kotor=false;return simpanEnc()}})
+ return sandi(st.key,st.mem).then(function(b){s0.call(LS,EK,JSON.stringify(b));if(st.key!==st.sesK){st.sesK=st.key;sesSimpan()}var e=document.getElementById("jcEncErr");if(e)e.remove();if(st.onw)try{st.onw()}catch(x){}}).catch(function(){galat("Gagal menyimpan data terenkripsi. Unduh cadangan sekarang.")}).then(function(){st.tulis=false;if(st.kotor){st.kotor=false;return simpanEnc()}})
 }
 function pasangShim(){
  if(Storage.prototype.__jcShim)return;Storage.prototype.__jcShim=true;
@@ -231,7 +237,7 @@ function layar(){
   e.preventDefault();if(!pw.value)return;
   var go=document.getElementById("jcGateGo");go.disabled=true;msg.textContent="Membuka…";
   var blob;try{blob=JSON.parse(g0.call(LS,EK))}catch(x){msg.textContent="Data terenkripsi rusak. Pulihkan dari cadangan.";go.disabled=false;return}
-  buka(blob,pw.value).then(function(r){st.aktif=true;st.key=r.key;st.salt=r.salt;st.iter=r.iter;st.mem=r.data||{};pasangShim();boot()}).catch(function(){msg.textContent="Kata sandi salah.";go.disabled=false;pw.select()});
+  buka(blob,pw.value).then(function(r){st.aktif=true;st.key=r.key;st.salt=r.salt;st.iter=r.iter;st.mem=r.data||{};st.sesK=r.key;sesSimpan();pasangShim();boot()}).catch(function(){msg.textContent="Kata sandi salah.";go.disabled=false;pw.select()});
  });
  setTimeout(function(){pw.focus()},50);
 }
@@ -246,7 +252,7 @@ window.JCENC={
   return kunci(pw,salt,ITER).then(function(key){st.salt=salt;st.iter=ITER;return sandi(key,mem).then(function(b){
    return crypto.subtle.decrypt({name:"AES-GCM",iv:ub64(b.iv)},key,ub64(b.ct)).then(function(pt){
     if(dec.decode(pt)!==JSON.stringify(mem))throw new Error("verifikasi gagal");
-    s0.call(LS,EK,JSON.stringify(b));st.key=key;st.mem=mem;st.aktif=true;pasangShim();KEYS.forEach(function(k){r0.call(LS,k)});
+    s0.call(LS,EK,JSON.stringify(b));st.key=key;st.sesK=key;sesSimpan();st.mem=mem;st.aktif=true;pasangShim();KEYS.forEach(function(k){r0.call(LS,k)});
     s0.call(LS,"jc_fin_enc_flag","1");})})})
  },
  ganti:function(lama,baru){
@@ -255,14 +261,15 @@ window.JCENC={
  },
  matikan:function(pw){
   if(!st.aktif)return Promise.reject(new Error("tidak aktif"));
-  return buka(JSON.parse(g0.call(LS,EK)),pw).then(function(){KEYS.forEach(function(k){if(Object.prototype.hasOwnProperty.call(st.mem,k))s0.call(LS,k,st.mem[k])});r0.call(LS,EK);r0.call(LS,"jc_fin_enc_flag");st.aktif=false;st.key=null;st.mem={}})
+  return buka(JSON.parse(g0.call(LS,EK)),pw).then(function(){KEYS.forEach(function(k){if(Object.prototype.hasOwnProperty.call(st.mem,k))s0.call(LS,k,st.mem[k])});r0.call(LS,EK);r0.call(LS,"jc_fin_enc_flag");sesHapus();st.aktif=false;st.key=null;st.mem={}})
  },
+ kunci:function(){return sesHapus().then(function(){location.reload()})},
  cadangan:function(){return g0.call(LS,EK)},
  setOnWrite:function(f){st.onw=f},
  terapkan:function(blobStr,pw){
   var blob;try{blob=JSON.parse(blobStr)}catch(e){return Promise.reject(new Error("format"))}
   if(!blob||!blob.ct||!blob.iv||!blob.s)return Promise.reject(new Error("format"));
-  function pakai(r){st.key=r.key;st.salt=r.salt;st.iter=r.iter;st.mem=r.data||{};st.aktif=true;if(!Storage.prototype.__jcShim){pasangShim()}s0.call(LS,EK,blobStr);KEYS.forEach(function(k){r0.call(LS,k)})}
+  function pakai(r){st.key=r.key;st.sesK=r.key;sesSimpan();st.salt=r.salt;st.iter=r.iter;st.mem=r.data||{};st.aktif=true;if(!Storage.prototype.__jcShim){pasangShim()}s0.call(LS,EK,blobStr);KEYS.forEach(function(k){r0.call(LS,k)})}
   if(st.aktif&&st.key&&b64(st.salt)===blob.s){
    return crypto.subtle.decrypt({name:"AES-GCM",iv:ub64(blob.iv)},st.key,ub64(blob.ct)).then(function(pt){pakai({key:st.key,salt:st.salt,iter:st.iter,data:JSON.parse(dec.decode(pt))})}).catch(function(){return pw?buka(blob,pw).then(pakai):Promise.reject(new Error("butuh sandi"))})
   }
@@ -278,7 +285,14 @@ window.JCENC={
 };
 if(g0.call(LS,EK)){
  if(!window.crypto||!crypto.subtle){document.body.insertAdjacentHTML("beforeend",'<div style="position:fixed;inset:0;background:#0A0A0A;color:#F2CE5B;padding:24px;z-index:99998">Data terenkripsi butuh koneksi aman (https). Buka aplikasi lewat alamat https.</div>')}
- else layar();
+ else sesBaca().then(function(r){
+  var blob,tandai=false;try{blob=JSON.parse(g0.call(LS,EK))}catch(e){}
+  try{tandai=sessionStorage.getItem("jc_ses")==="1"}catch(e){}
+  if(!tandai){if(r)sesHapus();return false}
+  if(!(r&&r.k&&blob&&r.s===blob.s))return false;
+  return crypto.subtle.decrypt({name:"AES-GCM",iv:ub64(blob.iv)},r.k,ub64(blob.ct)).then(function(pt){
+   var d=JSON.parse(dec.decode(pt));st.aktif=true;st.key=r.k;st.sesK=r.k;st.salt=ub64(r.s);st.iter=r.i||ITER;st.mem=d||{};return true})
+ }).catch(function(){return false}).then(function(ok){if(ok){pasangShim();boot()}else layar()});
 }else boot();
 })();
 
@@ -3192,7 +3206,7 @@ function kartu(){
  if(!a){
   h+='<p class="k" style="margin:0 0 8px">Data keuangan di perangkat ini diacak dengan kata sandi (AES-256). Tanpa kata sandi, isi data tidak bisa dibaca dari penyimpanan browser. <b>Kata sandi tidak bisa dipulihkan.</b> Simpan cadangan dulu.</p><form id="encAktif">'+pw("encP1","Kata sandi baru (minimal 8 karakter)","new-password")+pw("encP2","Ulangi kata sandi","new-password")+lihat+'<button class="btn sm" type="submit">Aktifkan enkripsi</button></form>';
  }else{
-  h+='<p class="k" style="margin:0 0 10px">Data terenkripsi di perangkat ini. Aplikasi meminta kata sandi setiap dibuka.</p>'+
+  h+='<p class="k" style="margin:0 0 10px">Data terenkripsi di perangkat ini. Saat aplikasi dibuka, kata sandi diminta seperti biasa. Selama aplikasi tetap terbuka, memuat ulang halaman tidak mengunci lagi. Terkunci saat Anda menekan Kunci sekarang atau Keluar, menutup aplikasi, atau lewat kunci otomatis.</p>'+
   '<label style="display:block;margin:6px 0">Kunci otomatis setelah ditinggalkan<select id="encLock" style="margin-left:8px"><option value="0"'+(mnt()===0?' selected':'')+'>Mati</option><option value="1"'+(mnt()===1?' selected':'')+'>1 menit</option><option value="5"'+(mnt()===5?' selected':'')+'>5 menit</option><option value="15"'+(mnt()===15?' selected':'')+'>15 menit</option></select></label>'+
   '<div class="bgrp" style="margin:10px 0"><button class="btn sm" type="button" data-enc="kunci">Kunci sekarang</button><button class="btn line sm" type="button" data-enc="cad">Unduh cadangan terenkripsi (.jcx)</button></div>'+
   '<details style="margin:8px 0"><summary style="cursor:pointer;font-weight:700">Ganti kata sandi</summary><form id="encGanti">'+pw("encO","Kata sandi lama","current-password")+pw("encN1","Kata sandi baru (minimal 8 karakter)","new-password")+pw("encN2","Ulangi kata sandi baru","new-password")+lihat+'<button class="btn sm" type="submit">Ganti</button></form></details>'+
@@ -3240,7 +3254,7 @@ document.addEventListener("submit",function(e){
 },true);
 document.addEventListener("click",function(e){
  var b=e.target.closest&&e.target.closest("[data-enc]");if(!b)return;
- if(b.dataset.enc==="kunci")location.reload();
+ if(b.dataset.enc==="kunci")JCENC.kunci();
  if(b.dataset.enc==="cad"){
   var t=JCENC.cadangan();if(!t){msg("Belum ada data terenkripsi.",true);return}
   var d=new Date(),n="cadangan-jc-finansial-"+d.toISOString().slice(0,10)+".jcx",a=document.createElement("a");a.href=URL.createObjectURL(new Blob([t],{type:"application/octet-stream"}));a.download=n;document.body.appendChild(a);a.click();a.remove();msg("Cadangan terenkripsi diunduh: "+n)
@@ -3249,7 +3263,7 @@ document.addEventListener("click",function(e){
 var tHid=0;
 document.addEventListener("visibilitychange",function(){
  if(document.hidden){tHid=Date.now();return}
- var m=mnt();if(window.JCENC&&JCENC.aktif()&&m>0&&tHid&&Date.now()-tHid>m*60000)location.reload();
+ var m=mnt();if(window.JCENC&&JCENC.aktif()&&m>0&&tHid&&Date.now()-tHid>m*60000)JCENC.kunci();
 });
 })();
 
@@ -3484,9 +3498,9 @@ var JCP=window.JCP={css:function(t){var s=document.createElement("style");s.setA
 (function jalan(){
  var a=muat();if(!a.length)return;
  var n=0;try{n=+localStorage.getItem(KT)||0}catch(e){}
- if(n>=2){a.forEach(function(x){if(x.aktif){x.aktif=false;x.bad=true}});simpan(a);try{localStorage.setItem(KT,"0");localStorage.setItem(KO,"1")}catch(e){}return}
+ if(n>=3||/[?&]aman=1/.test(location.search)){a.forEach(function(x){if(x.aktif){x.aktif=false;x.bad=true}});simpan(a);try{localStorage.setItem(KT,"0");localStorage.setItem(KO,"1")}catch(e){}return}
  try{localStorage.setItem(KT,String(n+1))}catch(e){}
- setTimeout(function(){try{localStorage.setItem(KT,"0")}catch(e){}},8000);
+ setTimeout(function(){try{localStorage.setItem(KT,"0")}catch(e){}},5000);
  var LIND=["neraca","tx","tam","kripto","ang"];
  function foto(){try{var o=JSON.parse(localStorage.getItem("jc_fin")||"{}"),r={};LIND.forEach(function(k){r[k]=o[k]});return JSON.stringify(r)}catch(e){return""}}
  var awal=foto(),awalS=null;try{awalS=JSON.parse(localStorage.getItem("jc_fin")||"null")}catch(e){}
