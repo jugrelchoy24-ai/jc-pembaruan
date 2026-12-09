@@ -1,1 +1,10 @@
-{"patches":[]}
+{
+ "patches": [
+  {
+   "id": "penanda-otomatis",
+   "judul": "Penanda pembaruan otomatis",
+   "ringkasan": "Menambahkan satu baris emas di kartu Pembaruan dari Claude. Tidak menyentuh data.",
+   "kode": "setInterval(function(){var k=document.getElementById(\"pcKartu\");if(k&&!k.querySelector(\"[data-jcp-ok]\")){var h=k.querySelector(\"h3\");if(!h)return;var p=document.createElement(\"p\");p.setAttribute(\"data-jcp-ok\",\"1\");p.style.cssText=\"margin:6px 0;color:#B8860B;font-weight:700\";p.textContent=\"✓ Pembaruan otomatis aktif\";h.insertAdjacentElement(\"afterend\",p)}},700);"
+  }
+ ]
+}
