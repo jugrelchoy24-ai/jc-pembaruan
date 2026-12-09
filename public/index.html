@@ -1457,7 +1457,7 @@ function ringkasTambang(l){
  });
  return{modal:m,biaya:b,rawat:rw,hasil:hs,aset:a,laba:hs-m-b-rw,ton:t};
 }
-var TA=["Tabungan","Piutang","Aset"],bln=tgl(0).slice(0,7),terpilih=[tgl(0).slice(0,7)],pesan="",daftar=false;
+var TA=["Tabungan","Piutang","Aset"],bln=tgl(0).slice(0,7),terpilih=[tgl(0).slice(0,7)],pesan="",daftar=false,katBuka=false;
 function daftarBulan(){var c={};c[tgl(0).slice(0,7)]=0;S.tx.forEach(function(x){var m=String(x.tgl).slice(0,7);if(/^\d{4}-\d{2}$/.test(m))c[m]=(c[m]||0)+1});var l=Object.keys(c).sort().reverse().map(function(m){return{b:m,n:c[m]}});return l}
 var NM=["Januari","Februari","Maret","April","Mei","Juni","Juli","Agustus","September","Oktober","November","Desember"];
 function bulanAda(){var c={};S.tx.forEach(function(x){var m=String(x.tgl).slice(0,7);if(/^\d{4}-\d{2}$/.test(m))c[m]=1});return Object.keys(c).sort()}
@@ -1515,7 +1515,7 @@ function indikator(h,b){
 function bln0(){return bln}
 
 function ringkasEmas(l,b){var e=emasLap(S.tx),m=l.filter(function(x){return x.usaha==="emas"});return{beli:sum(m.filter(function(x){return x.ej==="beli"}),function(x){return x.nom}),gb:sum(m.filter(function(x){return x.ej==="beli"}),function(x){return x.gram||0}),jual:sum(m.filter(function(x){return x.ej==="jual"}),function(x){return x.nom}),gj:sum(m.filter(function(x){return x.ej==="jual"}),function(x){return x.gram||0}),real:sum(m.filter(function(x){return x.ej==="jual"}),function(x){return e.rl[x.id]||0}),n:m.length}}
-function isiLaporan(){
+function isiLaporanSemua(){
  var h=hit(),b=dari(bln),ind=indikator(h,b);
  var perh=ind.filter(function(x){return x[2]==="Perhatian"}).length;
  var tabKat=function(k,pil){return S.neraca.filter(function(x){return x.jenis===k}).reduce(function(t,x){return t+x.nilai},0)};
@@ -1542,6 +1542,39 @@ function isiLaporan(){
   return '<tr><td>'+esc(k)+(tb?' (target)':'')+'</td><td class="r">'+rp(bt)+'</td><td class="r">'+rp(u)+'</td><td class="r">'+rp(bt-u)+'</td><td>'+(st==="Perhatian"||st==="Baik"?lencana(st):esc(st))+'</td></tr>'}).join("")+'</table></div>':'<p class="k" style="margin:0">Belum ada anggaran atau pengeluaran bulan ini.</p>')+'</div>';
  var tt=b.t.slice().sort(function(a,c){return a.tgl.localeCompare(c.tgl)});
  o+='<div class="card"><h3>Daftar transaksi '+esc(namaBln(bln))+' ('+tt.length+')</h3>'+(tt.length?'<div class="scroll"><table class="tbl"><tr><th>Tanggal</th><th>Kategori</th><th>Catatan</th><th class="r">Nominal</th></tr>'+tt.slice(0,300).map(function(x){return '<tr><td>'+esc(x.tgl)+'</td><td>'+esc(x.kat)+'</td><td>'+esc(x.cat||"")+'</td><td class="r '+(x.tipe==="in"?"pos":"neg")+'">'+(x.tipe==="in"?"+":"-")+rp(x.nom)+'</td></tr>'}).join("")+'</table></div>'+(tt.length>300?'<p class="k">Hanya 300 transaksi pertama yang ditampilkan.</p>':''):'<p class="k" style="margin:0">Tidak ada transaksi pada bulan ini.</p>')+'</div>';
+ return o;
+}
+
+
+/* ---------- Pilihan isi laporan (centang kategori) ---------- */
+var KATLAP=[["kond","Kondisi keuangan"],["ring","Pemasukan dan pengeluaran bulan ini"],["kaya","Posisi kekayaan"],["tpa","Tabungan, Piutang, dan Aset"],["tambang","Usaha Tambang"],["emas","Investasi Emas"],["ang","Anggaran dan realisasi"],["trx","Daftar transaksi"]];
+var katPilih=KATLAP.map(function(x){return x[0]});
+try{var kt=JSON.parse(localStorage.getItem("jc_lap_kat")||"null");if(Array.isArray(kt)){katPilih=KATLAP.map(function(x){return x[0]}).filter(function(i){return kt.indexOf(i)>-1})}}catch(e){}
+function simpanKat(){try{localStorage.setItem("jc_lap_kat",JSON.stringify(katPilih))}catch(e){}}
+function idKatJudul(t){
+ t=String(t||"");
+ if(t.indexOf("Kondisi keuangan")===0)return "kond";
+ if(t.indexOf("Ringkasan bulan")===0)return "ring";
+ if(t.indexOf("Posisi kekayaan")===0)return "kaya";
+ if(t.indexOf("Tabungan, Piutang")===0)return "tpa";
+ if(t.indexOf("Usaha Tambang")===0||t.indexOf("Laba per proyek")===0)return "tambang";
+ if(t.indexOf("Investasi Emas")===0)return "emas";
+ if(t.indexOf("Anggaran dan")===0)return "ang";
+ if(t.indexOf("Daftar transaksi")===0)return "trx";
+ return "";
+}
+function katLolos(s){var i=idKatJudul(s&&s.t);return !i||katPilih.indexOf(i)>-1}
+function isiLaporan(){
+ var semua=isiLaporanSemua();
+ if(katPilih.length===KATLAP.length)return semua;
+ if(!katPilih.length)return '<div class="card"><p class="k" style="margin:0">Belum ada kategori yang dipilih. Tekan "Isi laporan" lalu centang kategori yang ingin ditampilkan.</p></div>';
+ var w=document.createElement("div");w.innerHTML=semua;var o="";
+ Array.prototype.forEach.call(w.children,function(el){
+  var i;
+  if(el.classList.contains("grid"))i="ring";
+  else{var hh=el.querySelector("h3");i=idKatJudul(hh?hh.textContent:"")}
+  if(!i||katPilih.indexOf(i)>-1)o+=el.outerHTML;
+ });
  return o;
 }
 
@@ -1595,7 +1628,7 @@ function susun(){
  var rem=ringkasEmas(b.t);
  if(rem.n||h.emasGram>0)poin.push({t:"Emas: beli "+rp(rem.beli)+", jual "+rp(rem.jual)+", dimiliki "+String(h.emasGram).replace(".",",")+" g bernilai "+rp(h.emasNilai)+(rem.real?", untung/rugi terealisasi "+rp(rem.real):"")+"."});
  if(!perh)poin.push({t:"Semua indikator berada di batas aman."});
- return {poin:poin.slice(0,8),kpi:[["Kekayaan bersih",h.nw],["Pemasukan",b.masuk],["Pengeluaran",b.keluar],["Selisih (arus kas)",b.masuk-b.keluar]],ket:perh?perh+" hal perlu diperhatikan.":"Kondisi keuangan terlihat sehat.",judul:"Laporan Keuangan "+namaBln(bln),usaha:IDN().usaha,sub:IDN().usaha+(IDN().kontak?" ("+IDN().kontak+")":"")+(S.profil.nama?" · "+S.profil.nama:"")+" · dibuat "+tgl(0),sek:S_};
+ return {poin:poin.slice(0,8),kpi:[["Kekayaan bersih",h.nw],["Pemasukan",b.masuk],["Pengeluaran",b.keluar],["Selisih (arus kas)",b.masuk-b.keluar]],ket:perh?perh+" hal perlu diperhatikan.":"Kondisi keuangan terlihat sehat.",judul:"Laporan Keuangan "+namaBln(bln),usaha:IDN().usaha,sub:IDN().usaha+(IDN().kontak?" ("+IDN().kontak+")":"")+(S.profil.nama?" · "+S.profil.nama:"")+" · dibuat "+tgl(0),sek:S_.filter(katLolos)};
 }
 function IDN(){var e=(window.EX?EX():{set:{}}).set||{};return{usaha:(e.usaha||"").trim()||"J^C Finansial",kontak:(e.kontak||"").trim()}}
 function proyekRows(t){var e=window.EX?EX():null;if(!e||!e.proyek||!e.proyek.length)return[];return e.proyek.map(function(p){var q=t.filter(function(x){return x.usaha==="tambang"&&e.px[x.id]===p.id}),m=function(j){return q.filter(function(x){return x.tj===j}).reduce(function(a,x){return a+x.nom},0)},md=m("modal"),hs=m("hasil");return[p.nama,md,hs,hs-md,q.length]}).filter(function(r){return r[4]>0})}
@@ -1742,7 +1775,7 @@ async function buatXLSX(d){
  var out=X.write(wb,{bookType:"xlsx",type:"array"});
  return new Blob([out],{type:"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"});
 }
-var FORMAT={pdf:{n:"PDF",ext:"pdf",f:buatPDF},docx:{n:"Word",ext:"docx",f:buatDOCX},pptx:{n:"PowerPoint",ext:"pptx",f:buatPPTX},xlsx:{n:"Excel",ext:"xlsx",f:buatXLSX}};
+var FORMAT={pdf:{n:"PDF",ext:"pdf",mime:"application/pdf",f:buatPDF},docx:{n:"Word",ext:"docx",mime:"application/vnd.openxmlformats-officedocument.wordprocessingml.document",f:buatDOCX},pptx:{n:"PowerPoint",ext:"pptx",mime:"application/vnd.openxmlformats-officedocument.presentationml.presentation",f:buatPPTX},xlsx:{n:"Excel",ext:"xlsx",mime:"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",f:buatXLSX}};
 var sibuk=false;
 async function simpanFile(nama,data){
  var dl=null;try{dl=window.claude&&await window.claude.use("downloads")}catch(e){}
@@ -1762,7 +1795,9 @@ async function ekspor(k){
  sibuk=true;setPesan("Menyiapkan "+F.n+"…");
  try{
   await muatPustaka(k);
+  if(!katPilih.length){setPesan("Pilih minimal satu kategori dulu (tombol Isi laporan).");sibuk=false;return}
   var data=await F.f(susun());
+  if(data instanceof Blob&&data.type!==F.mime)data=new Blob([data],{type:F.mime});
   var nf=namaFile(F.ext);
   await simpanFile(nf,data);
   setPesan("File "+F.n+" siap: "+nf);
@@ -1784,8 +1819,9 @@ function htmlMenu(){
 V.laporan=function(h){
  return head("Laporan Keuangan","Cek kondisi keuangan dan cetak laporan.")+
  '<div class="noprint" style="display:flex;gap:8px;flex-wrap:wrap;align-items:end;margin-bottom:16px"><button class="btn line sm" data-lap="bulan" aria-expanded="'+(!!daftar)+'">📅 '+esc(pendek(bln))+' '+(daftar?'▴':'▾')+'</button>'+
- '<div style="position:relative"><button class="btn sm" data-lap="menu" aria-haspopup="menu" aria-expanded="'+(!!menuBuka)+'">🖨️ Cetak & unduh ▾</button>'+(menuBuka?htmlMenu():'')+'</div></div>'+
+ '<button class="btn line sm" data-lap="kat" aria-expanded="'+(!!katBuka)+'">☑️ Isi laporan '+(katBuka?'▴':'▾')+'</button><div style="position:relative"><button class="btn sm" data-lap="menu" aria-haspopup="menu" aria-expanded="'+(!!menuBuka)+'">🖨️ Cetak & unduh ▾</button>'+(menuBuka?htmlMenu():'')+'</div></div>'+
  '<p id="lapPesan" class="k noprint" role="status" style="margin:-6px 0 12px;min-height:1.2em">'+esc(pesan)+'</p>'+
+ (katBuka?'<div class="noprint card" id="daftarKat" style="margin:-4px 0 16px;padding:12px"><div class="k" style="margin-bottom:8px">Centang kategori yang ingin ditampilkan, dicetak, atau diunduh (Cetak, PDF, Word, PowerPoint, Excel, dan HTML). Pilihan ini diingat.</div><div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px"><button class="btn line sm" data-lap="katsemua">Pilih semua</button><button class="btn line sm" data-lap="katkosong">Kosongkan</button></div><div style="display:grid;gap:6px">'+KATLAP.map(function(x){var on=katPilih.indexOf(x[0])>-1;return '<label style="display:flex;gap:10px;align-items:center;padding:8px 10px;border:2px solid '+(on?'var(--gold)':'var(--line)')+';border-radius:12px;cursor:pointer"><input type="checkbox" data-kat="'+x[0]+'"'+(on?' checked':'')+'><b>'+esc(x[1])+'</b></label>'}).join("")+'</div></div>':'')+
  (daftar?'<div class="noprint card" id="daftarBln" style="margin:-4px 0 16px;padding:12px"><div class="k" style="margin-bottom:8px">Centang bulan yang ingin ditampilkan, dicetak, atau diunduh. Daftar ini diambil dari bulan yang ada di Transaksi Harian.</div><div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px"><button class="btn line sm" data-lap="semua">Pilih semua</button><button class="btn line sm" data-lap="ini">Hanya bulan ini</button></div><div style="display:grid;gap:6px">'+daftarBulan().map(function(m){return '<label style="display:flex;gap:10px;align-items:center;padding:8px 10px;border:2px solid '+(terpilih.indexOf(m.b)>-1?'var(--gold)':'var(--line)')+';border-radius:12px;cursor:pointer"><input type="checkbox" data-cb="'+esc(m.b)+'"'+(terpilih.indexOf(m.b)>-1?' checked':'')+'><b>'+esc(nb(m.b))+'</b><span class="k" style="margin-left:auto">'+m.n+' transaksi</span></label>'}).join("")+'</div></div>':'')+
  '<div id="lapIsi"><div class="printhead">'+(okFoto(S.profil.foto)?'<img src="'+S.profil.foto+'" alt="" style="width:44px;height:44px;border-radius:50%;object-fit:cover;vertical-align:middle;margin-right:10px">':"")+'J^C Finansial'+(S.profil.nama?' · '+esc(S.profil.nama):'')+' · Laporan '+esc(namaBln(bln))+' · dicetak '+esc(tgl(0))+'</div>'+isiLaporan()+'</div>';
 };
@@ -1812,12 +1848,15 @@ document.addEventListener("click",function(e){
   var b=e.target.closest&&e.target.closest("[data-lap]");
  if(!b){if(menuBuka&&!(e.target.closest&&e.target.closest("#menuUnduh")))tutupMenu();return}
  var k=b.dataset.lap;
- if(k==="bulan"){daftar=!daftar;if(daftar)menuBuka=false;draw();return}
+ if(k==="bulan"){daftar=!daftar;if(daftar){menuBuka=false;katBuka=false}draw();return}
+ if(k==="kat"){katBuka=!katBuka;if(katBuka){daftar=false;menuBuka=false}draw();return}
+ if(k==="katsemua"){katPilih=KATLAP.map(function(x){return x[0]});simpanKat();draw();return}
+ if(k==="katkosong"){katPilih=[];simpanKat();draw();return}
  if(k==="semua"){terpilih=daftarBulan().map(function(m){return m.b});hitungBln();pesan="";draw();return}
  if(k==="ini"){terpilih=[tgl(0).slice(0,7)];hitungBln();pesan="";draw();return}
  if(k==="menu"){
   if(menuBuka){tutupMenu();return}
-  menuBuka=true;daftar=false;
+  menuBuka=true;daftar=false;katBuka=false;
   var w=b.parentNode;if(!document.getElementById("menuUnduh")){w.insertAdjacentHTML("beforeend",htmlMenu())}
   b.setAttribute("aria-expanded","true");b.textContent="🖨️ Cetak & unduh ▴";jadwalTutup();return}
  tutupMenu();
@@ -1831,6 +1870,8 @@ document.addEventListener("focusin",function(e){if(menuBuka&&e.target.closest&&e
 document.addEventListener("keydown",function(e){if(e.key==="Escape"&&menuBuka)tutupMenu()});
 addEventListener("hashchange",tutupMenu);
 document.addEventListener("change",function(e){
+ var ck=e.target&&e.target.dataset&&e.target.dataset.kat;
+ if(ck){var j=katPilih.indexOf(ck);if(e.target.checked){if(j<0)katPilih.push(ck)}else if(j>-1)katPilih.splice(j,1);katPilih=KATLAP.map(function(x){return x[0]}).filter(function(i){return katPilih.indexOf(i)>-1});simpanKat();draw();return}
  var cb=e.target&&e.target.dataset&&e.target.dataset.cb;
  if(cb){
   var i=terpilih.indexOf(cb);
