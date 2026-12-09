@@ -1,0 +1,23 @@
+SINKRON HP <-> LAPTOP (opsional, gratis di Cloudflare)
+
+Cara kerja: data Anda dienkripsi DI PERANGKAT (kata sandi Anda), lalu salinan terenkripsi dititip ke Worker milik Anda.
+Server tidak bisa membaca isinya. Perangkat lain mengambil salinan itu dan membukanya dengan kata sandi yang SAMA.
+
+SYARAT: aktifkan "Enkripsi data" di Pengaturan dulu, dengan kata sandi yang sama di semua perangkat.
+
+LANGKAH (sekali saja, +- 10 menit)
+1. dash.cloudflare.com > Workers & Pages > KV > Create namespace, nama: jc-sync.
+2. Workers & Pages > Create > Worker, nama: jc-sync > Deploy > Edit code > tempel isi worker.js > Deploy.
+3. Worker itu > Settings > Bindings > Add > KV namespace. Variable name: JC_SYNC. Pilih namespace jc-sync. Simpan.
+4. Settings > Variables and Secrets:
+   - SYNC_TOKEN (Secret): kata kunci panjang buatan Anda, minimal 12 karakter.
+   - ALLOW_ORIGIN (Text): alamat aplikasi Anda, mis. https://jcfinansial.pages.dev (boleh beberapa, pisah koma).
+5. Di aplikasi: Pengaturan > "Sinkron antar perangkat": isi alamat Worker (https://jc-sync.NAMA.workers.dev) dan token > Simpan > Uji koneksi.
+6. Perangkat pertama: tekan "Kirim sekarang". Selanjutnya perubahan terkirim otomatis +- 4 detik setelah menyimpan.
+7. Perangkat kedua (baru): aktifkan Enkripsi dengan kata sandi yang sama, isi alamat + token yang sama, tekan "Ambil dari server", lalu masukkan kata sandi.
+
+BAGAIMANA JIKA BERBEDA?
+- Perangkat lain lebih baru dan perangkat ini belum berubah: muncul bilah "Ada data lebih baru" > Ambil dari server.
+- Kedua sisi berubah: muncul bilah konflik. Pilih Ambil dari server (data perangkat ini tertimpa) atau Kirim data ini (data server tertimpa). Tidak ada penggabungan otomatis, jadi sebelum memilih, unduh cadangan.
+- Offline: perubahan menunggu, terkirim saat online.
+Catatan: jika kata sandi diganti di satu perangkat, kirim ulang, lalu di perangkat lain "Ambil dari server" dan masukkan kata sandi baru.

@@ -1,0 +1,41 @@
+PANDUAN: MENGAKTIFKAN SARAN AI DI J^C FINANSIAL (VERSI MANDIRI)
+================================================================
+Fitur yang aktif: Saran AI (Dashboard, Tambang, Emas), Nota AI (baca foto struk), Saran K3, Riset Emas.
+Cara kerja: aplikasi -> Worker milik Anda (Cloudflare) -> API Anthropic.
+Kunci API Anthropic hanya ada di Worker sebagai rahasia. Aplikasi hanya memegang "token" buatan Anda.
+
+BIAYA
+  - API Anthropic ditagih terpisah dari langganan Claude Pro/Max (akun dan saldo berbeda).
+  - Bayar sesuai pemakaian. Untuk pemakaian pribadi biasanya kecil, tetapi tergantung seberapa sering dipakai.
+  - Cloudflare Workers punya paket gratis yang cukup untuk pemakaian pribadi.
+  - WAJIB: di console.anthropic.com atur batas pengeluaran bulanan (Spend limit) supaya tagihan tidak melebihi rencana.
+
+LANGKAH 1 – KUNCI API ANTHROPIC
+  1. Masuk ke console.anthropic.com, isi saldo kecil (mis. beberapa dolar), atur Spend limit.
+  2. API Keys > Create Key. Salin kuncinya (hanya tampil sekali). JANGAN kirim ke siapa pun, termasuk ke Claude di chat.
+
+LANGKAH 2 – BUAT WORKER
+  1. Buat akun gratis di dash.cloudflare.com > Workers & Pages > Create > Create Worker > beri nama > Deploy.
+  2. Edit code: hapus isinya, tempel seluruh isi file worker.js dari folder ini, lalu Deploy.
+  3. Settings > Variables and Secrets > Add:
+       ANTHROPIC_KEY  (tipe Secret)  = kunci dari Langkah 1
+       APP_TOKEN      (tipe Secret)  = kata kunci panjang buatan Anda (minimal 20 karakter acak, mis. dari pengelola kata sandi)
+       ALLOW_ORIGIN   (tipe Text)    = alamat aplikasi Anda, mis. https://jcfinansial.pages.dev  (tanpa garis miring di akhir)
+  4. Deploy lagi. Salin alamat Worker (berakhiran .workers.dev).
+
+LANGKAH 3 – HUBUNGKAN KE APLIKASI
+  1. Buka aplikasi > Pengaturan > "Saran AI (opsional)".
+  2. Isi Alamat Worker dan Token (sama persis dengan APP_TOKEN), tekan "Uji koneksi". Jika berhasil, tekan Simpan.
+  3. Halaman memuat ulang. Tombol Saran AI muncul di Dashboard, Tambang, dan Emas, dan Nota AI di Transaksi.
+
+KEAMANAN
+  - Worker hanya melayani alamat di ALLOW_ORIGIN dan permintaan yang membawa token yang benar.
+  - Token tersimpan di perangkat. Jika HP hilang atau token bocor: ganti APP_TOKEN di Cloudflare, lalu isi ulang di aplikasi.
+  - Jika kunci API bocor: hapus kunci di console.anthropic.com dan buat yang baru.
+  - Worker membatasi panjang jawaban (maks 1500 token) dan ukuran data. Batas pengeluaran bulanan tetap pengaman utama.
+  - Data keuangan yang dikirim ke AI hanya ringkasan yang diperlukan untuk saran/ nota, dikirim ke Anthropic lewat Worker Anda.
+
+CATATAN
+  - Model bawaan: claude-haiku-5-5 (cepat) dan claude-sonnet-5-5 (standar). Bisa diganti lewat variabel MODEL_QUICK, MODEL_DEFAULT, MODEL_COMPLEX. Cek nama model terbaru di dokumentasi Anthropic.
+  - Jawaban AI muncul sekaligus (tanpa mengetik bertahap).
+  - Saran AI hanya perkiraan dari catatan Anda, bukan nasihat keuangan profesional.
