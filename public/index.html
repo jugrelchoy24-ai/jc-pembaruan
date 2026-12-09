@@ -1175,6 +1175,36 @@ draw();
 })();
 </script>
 <script type="text/jc-app">
+/* Urungkan hapus: setelah menghapus catatan, muncul tombol "Urungkan" selama 10 detik. */
+(function(){
+var snap=null,bar=null,tm=null;
+function tutup(){clearTimeout(tm);snap=null;if(bar){bar.remove();bar=null}}
+function tampil(){
+ if(bar)bar.remove();
+ bar=document.createElement("div");
+ bar.setAttribute("role","status");
+ bar.style.cssText="position:fixed;left:50%;transform:translateX(-50%);bottom:calc(80px + env(safe-area-inset-bottom,0px));z-index:9998;background:#141414;color:#F5E6B8;border:1.5px solid #D4A017;border-radius:12px;padding:10px 14px;display:flex;gap:12px;align-items:center;font-size:14px;box-shadow:0 6px 24px rgba(0,0,0,.5);max-width:92vw";
+ var t=document.createElement("span");t.textContent="Catatan dihapus.";
+ var b=document.createElement("button");b.type="button";b.textContent="Urungkan";
+ b.style.cssText="background:#D4A017;color:#0A0A0A;border:0;border-radius:8px;padding:6px 12px;font-weight:700;cursor:pointer";
+ b.addEventListener("click",function(){
+  if(!snap)return;
+  try{S=JSON.parse(snap);save();draw();info("Dikembalikan.")}catch(e){}
+  tutup()});
+ bar.appendChild(t);bar.appendChild(b);document.body.appendChild(bar);
+ clearTimeout(tm);tm=setTimeout(tutup,10000);
+}
+document.addEventListener("click",function(e){
+ var x=e.target.closest&&e.target.closest("[data-del],[data-pxdel],[data-bdel],[data-hdel]");
+ if(!x)return;
+ var before;try{before=JSON.stringify(S)}catch(err){return}
+ setTimeout(function(){
+  try{if(JSON.stringify(S)!==before){snap=before;tampil()}}catch(err){}
+ },0);
+},true);
+})();
+</script>
+<script type="text/jc-app">
 /* Laporan Tabungan & Piutang: tampil di Neraca, Transaksi, Dashboard, dan Anggaran. */
 (function(){
 "use strict";
