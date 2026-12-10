@@ -2074,11 +2074,11 @@ async function ekspor(k,drv){
   if(data instanceof Blob&&data.type!==F.mime)data=new Blob([data],{type:F.mime});
   var nf=namaFile(F.ext);
   if(drv){
-   var r=await bagikanLap(nf,data,F.mime);
-   if(r==="ok"){setPesan("✓ "+F.n+" dibagikan. Pilih Drive dan folder Anda.");sibuk=false;return}
+   var wa=drv==="wa",r=await bagikanLap(nf,data,F.mime);
+   if(r==="ok"){setPesan("✓ "+F.n+" dibagikan. "+(wa?"Pilih WhatsApp lalu kontak atau grup tujuan.":"Pilih Drive dan folder Anda."));sibuk=false;return}
    if(r==="batal"){setPesan("Dibatalkan.");sibuk=false;return}
    await simpanFile(nf,data);
-   setPesan("Berbagi tidak tersedia untuk "+F.n+", file diunduh: "+nf+". Unggah ke Drive dari unduhan.");sibuk=false;return;
+   setPesan("Berbagi tidak tersedia untuk "+F.n+", file diunduh: "+nf+". "+(wa?"Kirim lewat WhatsApp dengan tombol lampiran (📎) dan pilih file dari unduhan.":"Unggah ke Drive dari unduhan."));sibuk=false;return;
   }
   await simpanFile(nf,data);
   setPesan("File "+F.n+" siap: "+nf);
@@ -2090,10 +2090,27 @@ function tutupMenu(){
  var m=document.getElementById("menuUnduh");if(m)m.remove();
  var b=document.querySelector('[data-lap="menu"]');if(b){b.setAttribute("aria-expanded","false");b.textContent="🖨️ Cetak & unduh ▾"}
 }
+function teksWA(){
+ var d=susun(),t="*"+d.judul+"*\n"+d.usaha+"\n";
+ t+="\n"+d.kpi.map(function(x){return "• "+x[0]+": "+rp(x[1])}).join("\n");
+ t+="\n\n"+d.ket;
+ var det=d.poin.map(function(x){return "– "+x.t}).join("\n");
+ t+="\n\n"+det+"\n\n_Dibuat dengan J^C Finansial · "+tgl(0)+"_";
+ if(t.length>1800)t=t.slice(0,1780)+"…";
+ return t;
+}
+function bukaWA(){
+ try{
+  var u="https://wa.me/?text="+encodeURIComponent(teksWA());
+  var w=null;try{w=window.open(u,"_blank","noopener")}catch(e){}
+  if(!w)location.href=u;
+  setPesan("Membuka WhatsApp… pilih kontak atau grup, lalu kirim. Teks ringkasan sudah terisi dan bisa Anda ubah dulu.");
+ }catch(e){setPesan("Gagal membuka WhatsApp. Coba PDF ke WhatsApp.")}
+}
 function jadwalTutup(){clearTimeout(menuT);menuT=setTimeout(tutupMenu,8000)}
 function htmlMenu(){
- var it=[["cetak","🖨️","Cetak"],["pdf","📄","PDF"],["docx","📝","Word (.docx)"],["pptx","📊","PowerPoint (.pptx)"],["xlsx","📈","Excel (.xlsx)"],["html","🌐","Berkas cetak (HTML)"],["drv-pdf","📤","PDF ke Drive"],["drv-docx","📤","Word ke Drive"],["drv-pptx","📤","PowerPoint ke Drive"],["drv-xlsx","📤","Excel ke Drive"],["drv-html","📤","HTML ke Drive"]];
- return '<div id="menuUnduh" role="menu" style="position:absolute;z-index:15;top:calc(100% + 6px);left:0;min-width:230px;background:#fff;border:2px solid var(--line);border-radius:14px;box-shadow:0 12px 30px rgba(0,0,0,.2);padding:6px;display:grid;gap:2px">'+
+ var it=[["cetak","🖨️","Cetak"],["pdf","📄","PDF"],["docx","📝","Word (.docx)"],["pptx","📊","PowerPoint (.pptx)"],["xlsx","📈","Excel (.xlsx)"],["html","🌐","Berkas cetak (HTML)"],["wa-teks","💬","Ringkasan ke WhatsApp (teks)"],["wa-pdf","💬","PDF ke WhatsApp"],["wa-docx","💬","Word ke WhatsApp"],["wa-xlsx","💬","Excel ke WhatsApp"],["wa-pptx","💬","PowerPoint ke WhatsApp"],["drv-pdf","📤","PDF ke Drive"],["drv-docx","📤","Word ke Drive"],["drv-pptx","📤","PowerPoint ke Drive"],["drv-xlsx","📤","Excel ke Drive"],["drv-html","📤","HTML ke Drive"]];
+ return '<div id="menuUnduh" role="menu" style="position:absolute;z-index:15;top:calc(100% + 6px);left:0;min-width:230px;max-height:70vh;overflow-y:auto;background:#fff;border:2px solid var(--line);border-radius:14px;box-shadow:0 12px 30px rgba(0,0,0,.2);padding:6px;display:grid;gap:2px">'+
   it.map(function(x){return '<button role="menuitem" data-lap="'+x[0]+'" style="all:unset;box-sizing:border-box;cursor:pointer;padding:10px 12px;border-radius:10px;display:flex;gap:10px;align-items:center;font-weight:600">'+x[1]+' <span>'+x[2]+'</span></button>'}).join("")+'</div>';
 }
 
@@ -2153,6 +2170,8 @@ document.addEventListener("click",function(e){
    else if(r==="batal")setPesan("Dibatalkan.");
    else unduhBerkas().then(function(){setPesan("Berbagi tidak tersedia, file diunduh. Unggah ke Drive dari unduhan.")})});
  }
+ else if(k==="wa-teks")bukaWA();
+ else if(k.indexOf("wa-")===0)ekspor(k.slice(3),"wa");
  else if(k.indexOf("drv-")===0)ekspor(k.slice(4),true);
  else ekspor(k);
 });
