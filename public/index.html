@@ -4788,6 +4788,95 @@ window.jcWaJatuhTempo=function(){try{return jd().filter(jadi).length}catch(e){re
 setInterval(banner,20000);setTimeout(banner,1500);
 })();
 </script>
+<script type="text/jc-app">
+/* Kartu bisa dilipat (klik judul), tombol Ringkasan angka, dan daftar panjang dengan scroll. Hanya tampilan: tidak menulis S, hanya localStorage jc_ck. */
+(function(){
+"use strict";
+var KEY="jc_ck",st={};
+try{st=JSON.parse(localStorage.getItem(KEY)||"{}")||{}}catch(e){st={}}
+function simpan(){try{localStorage.setItem(KEY,JSON.stringify(st))}catch(e){}}
+function hal(){return (location.hash||"#").slice(1)||"menu"}
+function kunci(c){var h=c.querySelector(":scope > h3");return hal()+"|"+(c.id||(h?h.textContent.replace(/[\d().,\/]+/g,"").replace(/\s+/g," ").trim().slice(0,40):""))}
+var css=document.createElement("style");
+css.textContent=".card[data-ck]>h3{cursor:pointer;-webkit-tap-highlight-color:transparent}.card[data-ck]>h3::after{content:' ▾';font-size:.8em;opacity:.65}.card[data-ck].ck-tutup>h3::after{content:' ▸'}.card.ck-tutup>:not(h3){display:none!important}.card[data-ck].ck-tutup{padding-bottom:12px}"+
+ "#v.sg-tutup [data-sg]{display:none!important}.card.ck-sembunyi{display:none!important}"+
+ ".scroll.lanjang{max-height:min(62vh,520px);overflow:auto;border:1px solid var(--line);border-radius:12px;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;scrollbar-color:var(--gold) var(--alt)}.scroll.lanjang::-webkit-scrollbar{width:10px;height:10px}.scroll.lanjang::-webkit-scrollbar-thumb{background:var(--gold);border-radius:8px;border:2px solid var(--alt)}.scroll.lanjang th{position:sticky;top:0;z-index:1;background:var(--card);box-shadow:0 1px 0 var(--line)}"+
+ "@media print{.scroll.lanjang{max-height:none!important;overflow:visible!important;border:0!important}.card.ck-tutup>:not(h3){display:block!important}#sgBar{display:none!important}.card[data-ck]>h3::after{content:''!important}}";
+document.head.appendChild(css);
+function proses(){
+ try{
+  var v=document.getElementById("v");if(!v)return;
+  // 1. kartu yang bisa dilipat
+  v.querySelectorAll(".card").forEach(function(c){
+   if(c.hasAttribute("data-ck")||c.parentElement.closest(".card"))return;
+   var h=c.firstElementChild;if(!h||h.tagName!=="H3")return;
+   var k=kunci(c);c.setAttribute("data-ck",k);
+   h.setAttribute("role","button");h.setAttribute("tabindex","0");
+   var tut=!!st[k];c.classList.toggle("ck-tutup",tut);h.setAttribute("aria-expanded",String(!tut));
+  });
+  // 2. grid angka ringkas
+  var ada=false;
+  v.querySelectorAll(".grid").forEach(function(g){
+   if(g.hasAttribute("data-sg")){ada=true;return}
+   var a=g.children;if(!a.length||g.closest("form"))return;
+   for(var i=0;i<a.length;i++){if(!a[i].classList.contains("card")||!a[i].querySelector(".k"))return}
+   g.setAttribute("data-sg","1");ada=true;
+  });
+  var tutG=!!st[hal()+"|__grid"];v.classList.toggle("sg-tutup",tutG);
+  // 2b. formulir input dan daftar catatan (kartu tanpa judul)
+  var ad={};
+  v.querySelectorAll(".card").forEach(function(c){
+   if(c.parentElement.closest(".card"))return;
+   var jn=c.getAttribute("data-ckw");
+   if(!jn){
+    if(c.firstElementChild&&c.firstElementChild.tagName==="H3")return;
+    jn=c.querySelector("form[data-f]")?"form":(c.querySelector("table")?"daftar":"");
+    if(!jn||v.querySelector('[data-ckw="'+jn+'"]'))return;
+    c.setAttribute("data-ckw",jn);
+   }
+   ad[jn]=1;c.classList.toggle("ck-sembunyi",!!st[hal()+"|__"+jn]);
+  });
+  var L=[];
+  if(ada)L.push(["grid","📊 Ringkasan angka",tutG]);
+  if(ad.form)L.push(["form","✍️ Formulir input",!!st[hal()+"|__form"]]);
+  if(ad.daftar)L.push(["daftar","📋 Daftar catatan",!!st[hal()+"|__daftar"]]);
+  var bar=document.getElementById("sgBar"),sig=L.map(function(x){return x[0]+(x[2]?"0":"1")}).join(",");
+  if(!L.length){if(bar)bar.remove()}
+  else{
+   var top=v.querySelector(".top");
+   if(!bar&&top){top.insertAdjacentHTML("afterend",'<div id="sgBar" class="bgrp noprint" style="margin:0 0 12px"></div>');bar=document.getElementById("sgBar")}
+   if(bar&&bar.getAttribute("data-sig")!==sig){
+    bar.setAttribute("data-sig",sig);
+    bar.innerHTML=L.map(function(x){return '<button type="button" class="btn line sm" data-sg-tog="'+x[0]+'" aria-expanded="'+(!x[2])+'">'+x[1]+' '+(x[2]?"▸":"▾")+'</button>'}).join("");
+   }
+  }
+  // 3. daftar panjang dengan scroll
+  v.querySelectorAll(".scroll:not(.lanjang)").forEach(function(s){
+   if(s.closest(".listtx"))return;
+   var t=s.querySelector("table");if(!t)return;
+   if(t.rows.length>9)s.classList.add("lanjang");
+  });
+ }catch(e){}
+}
+document.addEventListener("click",function(ev){
+ var t=ev.target;if(!t||!t.closest)return;
+ var g=t.closest("[data-sg-tog]");
+ if(g){var k=hal()+"|__"+(g.getAttribute("data-sg-tog")==="1"?"grid":g.getAttribute("data-sg-tog"));if(st[k])delete st[k];else st[k]=1;simpan();proses();return}
+ var h=t.closest(".card[data-ck]>h3");
+ if(!h||t.closest("a,button,input,select,textarea,label"))return;
+ var c=h.parentElement,k2=c.getAttribute("data-ck"),tut=!c.classList.contains("ck-tutup");
+ c.classList.toggle("ck-tutup",tut);h.setAttribute("aria-expanded",String(!tut));
+ if(tut)st[k2]=1;else delete st[k2];simpan();
+});
+document.addEventListener("keydown",function(ev){
+ if(ev.key!=="Enter"&&ev.key!==" ")return;var h=ev.target;
+ if(h&&h.tagName==="H3"&&h.parentElement&&h.parentElement.hasAttribute("data-ck")){ev.preventDefault();h.click()}
+});
+var d0=draw;draw=function(){var r=d0.apply(this,arguments);proses();return r};
+window.addEventListener("hashchange",function(){setTimeout(proses,50)});
+setInterval(proses,1000);setTimeout(proses,300);
+})();
+</script>
 <script>(function(){function fit(){try{var a=document.querySelectorAll('.jcsl');for(var i=0;i<a.length;i++){var e=a[i];e.style.fontSize='';var f=parseFloat(getComputedStyle(e).fontSize),n=0;while(e.scrollWidth>e.clientWidth+1&&f>7&&n<60){f-=.4;e.style.fontSize=f+'px';n++}}}catch(x){}}
 window.jcFitSlogan=fit;try{new MutationObserver(function(){fit()}).observe(document.documentElement,{childList:true,subtree:true})}catch(x){}
 window.addEventListener('resize',fit);try{document.fonts&&document.fonts.ready.then(fit)}catch(x){}})();</script>
