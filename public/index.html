@@ -3309,7 +3309,7 @@ var dik=null;try{if(window.claude&&claude.use)claude.use("dictation").then(funct
 function katOpt(c){return KAT.filter(function(k){return k!=="Piutang"&&k!=="Tabungan"&&k!=="Investasi Emas"}).concat(["Gaji","Usaha Lain"]).map(function(k){return '<option'+(k===c?' selected':'')+'>'+k+'</option>'}).join("")}
 function kartuSuara(){
  var r=sv.res;
- return '<div class="card" id="suaraKartu" style="margin-bottom:16px"><h3>🎤 Catat cepat dengan suara</h3><p class="k" style="margin:0 0 8px">Ucapkan atau ketik, misalnya “keluar makan lima puluh ribu” atau “terima gaji 3 juta”. Hasilnya dicek dulu sebelum disimpan.</p><form id="svForm" style="display:flex;gap:8px;flex-wrap:wrap;align-items:end"><label style="flex:1 1 220px">Kalimat<input id="svTxt" name="t" maxlength="160" value="'+esc(sv.txt)+'" placeholder="Contoh: bensin 30 ribu"></label><button class="btn sm" type="submit">Baca</button>'+'<button class="btn line sm" type="button" data-sv="mic" hidden style="display:none" tabindex="-1" aria-hidden="true">'+(sv.dengar?'⏹ Berhenti':'🎤 Bicara')+'</button>'+'</form>'+'<button type="button" id="svTahan" data-sv="tahan" class="btn'+(sv.dengar&&sv.tahan?'':' line')+'" aria-pressed="'+(sv.dengar&&sv.tahan?'true':'false')+'" style="width:100%;margin-top:10px;padding:14px;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none">'+(sv.dengar&&sv.tahan?'🔴 Merekam… lepas untuk selesai':'🎙 Tahan untuk merekam')+'</button>'+
+ return '<div id="suaraKartu"><form id="svForm" style="display:flex;gap:6px;align-items:center;flex-wrap:wrap"><input id="svTxt" name="t" aria-label="Kalimat" maxlength="160" value="'+esc(sv.txt)+'" placeholder="bensin 30 ribu" style="flex:1 1 140px;min-width:0"><button class="btn sm" type="submit">Baca</button>'+'<button class="btn line sm" type="button" data-sv="mic" hidden style="display:none" tabindex="-1" aria-hidden="true">'+(sv.dengar?'⏹ Berhenti':'🎤 Bicara')+'</button>'+'<button type="button" id="svTahan" data-sv="tahan" class="btn'+(sv.dengar&&sv.tahan?'':' line')+'" aria-pressed="'+(sv.dengar&&sv.tahan?'true':'false')+'" style="flex:0 0 auto;padding:8px 12px;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none">'+(sv.dengar&&sv.tahan?'🔴 Lepas':'🎙 Tahan')+'</button>'+'</form><div class="k" style="font-size:.74rem;margin:6px 0 0">Contoh: “keluar makan lima puluh ribu”. Hasil dicek dulu sebelum disimpan.</div>'+
  (sv.msg?'<p class="k" role="status" style="margin:8px 0 0">'+esc(sv.msg)+'</p>':'')+
  (r?'<form id="svOk" class="form" style="margin-top:10px;display:flex;gap:8px;flex-wrap:wrap;align-items:end"><label>Tanggal<input name="tgl" type="date" value="'+esc(r.tgl)+'" required></label><label>Jenis<select name="tipe"><option value="out"'+(r.tipe==="out"?' selected':'')+'>Pengeluaran</option><option value="in"'+(r.tipe==="in"?' selected':'')+'>Pemasukan</option></select></label><label>Kategori<select name="kat">'+katOpt(r.kat)+'</select></label><label>Nominal (Rp)<input name="nom" type="number" min="1" required value="'+(r.nom||"")+'"></label><label style="flex:1 1 160px">Catatan<input name="cat" maxlength="120" value="'+esc(r.cat)+'"></label><button class="btn sm" type="submit">Simpan transaksi</button><button class="btn line sm" type="button" data-sv="batal">Batal</button></form>':'')+'</div>';
 }
@@ -3394,15 +3394,58 @@ document.addEventListener("click",function(ev){
  if(b.dataset.ntdel){if(S.foto)delete S.foto[b.dataset.ntdel];if(S.foto&&!Object.keys(S.foto).length)delete S.foto;save();draw()}
  if(b.dataset.ntlihat&&S.foto&&S.foto[b.dataset.ntlihat]){var o=document.createElement("div");o.style.cssText="position:fixed;inset:0;z-index:9999;background:rgba(0,0,0,.85);display:flex;align-items:center;justify-content:center;padding:16px";o.setAttribute("role","dialog");o.setAttribute("aria-label","Foto nota");o.innerHTML='<img alt="Foto nota" style="max-width:100%;max-height:100%;border-radius:12px">';o.firstChild.src=S.foto[b.dataset.ntlihat];o.addEventListener("click",function(){o.remove()});document.body.appendChild(o)}
 });
+/* ---------- Catat dengan foto (kamera), tanpa AI ---------- */
+var fk={img:"",msg:""};
+function kartuFotoKam(){
+ var h='<div id="fkKartu">';
+ if(!fk.img){
+  h+='<div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap"><button class="btn sm" type="button" data-fk="kamera">📷 Kamera</button><button class="btn line sm" type="button" data-fk="galeri">🖼️ Galeri</button><span class="k" style="font-size:.74rem;flex:1 1 140px">Tanpa AI. Anda isi sendiri nominalnya, foto jadi lampiran.</span></div><input id="fkK" type="file" accept="image/*" capture="environment" hidden><input id="fkG" type="file" accept="image/*" hidden>';
+ }else{
+  h+='<div style="display:flex;gap:10px;align-items:flex-start;flex-wrap:wrap"><img src="'+fk.img+'" alt="Foto yang akan dilampirkan" style="width:76px;height:76px;object-fit:cover;border-radius:10px;border:1px solid var(--line);flex:0 0 auto"><form id="fkOk" class="form" style="flex:1 1 220px;display:flex;gap:6px;flex-wrap:wrap;align-items:end;min-width:0"><label style="flex:1 1 120px">Tanggal<input name="tgl" type="date" value="'+tgl(0)+'" required></label><label style="flex:1 1 150px">Jenis<select name="tipe"><option value="out">Pengeluaran</option><option value="in">Pemasukan</option></select></label><label style="flex:1 1 120px">Kategori<select name="kat">'+katOpt("Lainnya")+'</select></label><label style="flex:1 1 110px">Nominal (Rp)<input name="nom" type="number" min="1" required inputmode="numeric"></label><label style="flex:1 1 100%">Catatan<input name="cat" maxlength="120" placeholder="Opsional"></label><button class="btn sm" type="submit">Simpan</button><button class="btn line sm" type="button" data-fk="ulang">Foto ulang</button><button class="btn line sm" type="button" data-fk="batal">Batal</button></form></div>';
+ }
+ if(fk.msg)h+='<p class="k" role="status" style="margin:6px 0 0">'+esc(fk.msg)+'</p>';
+ var f=S.foto||{},ids=S.tx.filter(function(x){return f[x.id]}).sort(function(a,b){return b.tgl.localeCompare(a.tgl)}).slice(0,6);
+ if(ids.length&&!fk.img)h+='<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px">'+ids.map(function(x){return '<figure style="margin:0;width:56px;text-align:center"><img src="'+f[x.id]+'" alt="Foto '+esc(x.cat||x.kat)+'" data-ntlihat="'+esc(x.id)+'" style="width:56px;height:56px;object-fit:cover;border-radius:8px;border:1px solid var(--line);cursor:zoom-in"><button class="x" type="button" aria-label="Hapus foto" data-ntdel="'+esc(x.id)+'">✕</button></figure>'}).join("")+'</div>';
+ return h+'</div>';
+}
+var cq={mode:"suara"};
+function kartuCepat(){
+ var m=cq.mode==="foto"?"foto":"suara";
+ return '<div class="card" id="cepatKartu" style="margin-bottom:12px;padding:12px 14px"><div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:10px"><b style="font-size:1rem">⚡ Catat cepat</b><div role="tablist" style="display:flex;gap:6px"><button class="btn sm'+(m==="suara"?'':' line')+'" type="button" role="tab" aria-selected="'+(m==="suara")+'" data-cq="suara">🎤 Suara</button><button class="btn sm'+(m==="foto"?'':' line')+'" type="button" role="tab" aria-selected="'+(m==="foto")+'" data-cq="foto">📷 Foto</button></div></div>'+(m==="foto"?kartuFotoKam():kartuSuara())+'</div>';
+}
+document.addEventListener("click",function(ev){var b=ev.target.closest&&ev.target.closest("[data-cq]");if(!b)return;if(sv.dengar)return;cq.mode=b.dataset.cq;draw()});
+document.addEventListener("change",function(ev){
+ var t=ev.target;if(!t||(t.id!=="fkK"&&t.id!=="fkG"))return;
+ var file=t.files&&t.files[0];t.value="";if(!file)return;
+ fk.msg="Memproses foto…";
+ kecil(file).then(function(d){fk.img=d;fk.msg="Foto siap. Isi nominal dan kategori, lalu simpan.";draw()}).catch(function(){fk.img="";fk.msg="Foto tidak bisa dipakai. Coba foto lain.";draw()});
+});
+document.addEventListener("submit",function(ev){
+ var f=ev.target;if(!f||f.id!=="fkOk")return;
+ ev.preventDefault();ev.stopImmediatePropagation();
+ var d=Object.fromEntries(new FormData(f)),n=Math.round(+d.nom);
+ if(!(n>0)||!/^\d{4}-\d{2}-\d{2}$/.test(d.tgl)||!fk.img){fk.msg="Isi nominal dan tanggal dengan benar.";draw();return}
+ var id=uid();
+ S.tx.push({id:id,tgl:d.tgl,tipe:d.tipe==="in"?"in":"out",kat:String(d.kat).slice(0,40),nom:n,cat:String(d.cat||"").trim().slice(0,120)});
+ S.foto=S.foto||{};S.foto[id]=fk.img;
+ fk={img:"",msg:"Transaksi dan foto tersimpan."};save();draw();
+},true);
+document.addEventListener("click",function(ev){
+ var b=ev.target.closest&&ev.target.closest("[data-fk]");if(!b)return;
+ var a=b.dataset.fk;
+ if(a==="kamera"||a==="galeri"){var i=document.getElementById(a==="kamera"?"fkK":"fkG");if(i)i.click()}
+ else if(a==="ulang"){fk.img="";fk.msg="";draw();setTimeout(function(){var i=document.getElementById("fkK");if(i)i.click()},60)}
+ else if(a==="batal"){fk={img:"",msg:""};draw()}
+});
 var tx1=V.transaksi;
-V.transaksi=function(h){return pasang(tx1(h),kartuSuara()+kartuNota())};
+V.transaksi=function(h){return pasang(tx1(h),kartuCepat()+kartuNota())};
 
 
 /* ---------- satu frame ringkas: catat dari nota (AI), suara, lampir foto ---------- */
 var tabCatat=-1;
 function satukanCatat(){
  var v=document.getElementById("v");if(!v||document.getElementById("catatFrame"))return;
- var defs=[["notaKartu","📷 Foto"],["suaraKartu","🎤 Suara"]].map(function(d){return{el:document.getElementById(d[0]),l:d[1]}}).filter(function(d){return d.el});
+ var defs=[["notaKartu","🤖 Nota AI"]].map(function(d){return{el:document.getElementById(d[0]),l:d[1]}}).filter(function(d){return d.el});
  if(!defs.length)return;
  var pos=defs.slice().sort(function(a,b){return a.el.compareDocumentPosition(b.el)&Node.DOCUMENT_POSITION_FOLLOWING?-1:1})[0].el;
  var fr=document.createElement("div");fr.className="card";fr.id="catatFrame";fr.style.cssText="margin-bottom:14px;padding:8px 12px";
