@@ -2099,6 +2099,7 @@ function teksWA(){
  if(t.length>1800)t=t.slice(0,1780)+"…";
  return t;
 }
+window.jcTeksWA=teksWA;
 function bukaWA(){
  try{
   var u="https://wa.me/?text="+encodeURIComponent(teksWA());
@@ -4676,6 +4677,87 @@ Object.keys(FN).forEach(function(p){
 });
 /* Anggaran: laporan per proyek ikut tampil di halaman ini */
 draw();
+})();
+</script>
+<script type="text/jc-app">
+/* Jadwal pengingat kirim laporan ke WhatsApp. Hanya menulis S.ext.waJadwal; transaksi tidak disentuh. WhatsApp tetap dibuka dan dikirim oleh pengguna (1 ketuk). */
+(function(){
+"use strict";
+function E(){return window.EX()}
+function h(t){return String(t==null?"":t).replace(/[&<>"']/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]})}
+var HARI=["Minggu","Senin","Selasa","Rabu","Kamis","Jumat","Sabtu"],MAKS=10,w={pesan:"",buka:false};
+function jd(){var e=E();e.waJadwal=Array.isArray(e.waJadwal)?e.waJadwal:[];return e.waJadwal}
+function nomor(v){var d=String(v||"").replace(/\D/g,"");if(d.indexOf("00")===0)d=d.slice(2);if(d.charAt(0)==="0")d="62"+d.slice(1);return /^\d{9,15}$/.test(d)?d:""}
+function p2(n){return(n<10?"0":"")+n}
+function kunci(d){return d.getFullYear()+"-"+p2(d.getMonth()+1)+"-"+p2(d.getDate())}
+function jatuh(j,d){
+ var m=/^(\d{2}):(\d{2})$/.exec(j.jam||"");if(!m)return null;
+ var t=new Date(d.getFullYear(),d.getMonth(),d.getDate(),+m[1],+m[2],0,0);
+ if(j.frek==="mingguan"&&d.getDay()!==+j.hari)return null;
+ if(j.frek==="bulanan"){var maks=new Date(d.getFullYear(),d.getMonth()+1,0).getDate();if(d.getDate()!==Math.min(+j.tgl||1,maks))return null}
+ return t;
+}
+function jadi(j){
+ var now=new Date(),t=jatuh(j,now);
+ if(!j.aktif||!t||now<t||j.terakhir===kunci(now))return false;
+ if(j.tunda&&Date.now()<j.tunda)return false;
+ return true;
+}
+function berikut(j){
+ var now=new Date();
+ for(var i=0;i<=62;i++){var d=new Date(now.getFullYear(),now.getMonth(),now.getDate()+i),t=jatuh(j,d);
+  if(t&&(t>now||(i===0&&j.terakhir!==kunci(d))))return t}
+ return null}
+function teksJadwal(j){
+ var s=j.frek==="harian"?"Setiap hari":j.frek==="mingguan"?"Setiap "+HARI[+j.hari||0]:"Setiap tanggal "+(+j.tgl||1);
+ return s+" pukul "+h(j.jam)}
+function tglIndo(t){try{return t.toLocaleDateString("id-ID",{weekday:"long",day:"numeric",month:"long"})+" "+p2(t.getHours())+":"+p2(t.getMinutes())}catch(e){return kunci(t)}}
+function urlWA(j){var tx="";try{tx=window.jcTeksWA?window.jcTeksWA():""}catch(e){}return "https://wa.me/"+j.hp+"?text="+encodeURIComponent(tx)}
+function bukaWA(j){
+ var u=urlWA(j),o=null;try{o=window.open(u,"_blank","noopener")}catch(e){}
+ if(!o)location.href=u;
+ j.terakhir=kunci(new Date());delete j.tunda;save();
+}
+function banner(){
+ var ada=null;try{ada=jd().filter(jadi)}catch(e){ada=[]}
+ var el=document.getElementById("waBanner");
+ if(!ada.length){if(el)el.remove();return}
+ var j=ada[0],isi='<b>💬 Waktunya kirim laporan ke '+h(j.nama)+'</b><div style="font-size:.85rem;margin:4px 0 8px">Jadwal: '+teksJadwal(j)+'. WhatsApp akan terbuka dengan ringkasan sudah terisi, tinggal tekan Kirim.'+(ada.length>1?' ('+(ada.length-1)+' pengingat lain menunggu)':'')+'</div><div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn sm" data-wa="kirim:'+h(j.id)+'">Buka WhatsApp</button><button class="btn line sm" data-wa="tunda:'+h(j.id)+'">Ingatkan 1 jam lagi</button><button class="btn line sm" data-wa="lewat:'+h(j.id)+'">Lewati hari ini</button></div>';
+ if(!el){el=document.createElement("div");el.id="waBanner";el.setAttribute("role","alert");el.style.cssText="position:fixed;left:12px;right:12px;bottom:calc(76px + env(safe-area-inset-bottom,0px));z-index:30;max-width:520px;margin:0 auto;background:#0A0A0A;color:#F2CE5B;border:2px solid #D4A017;border-radius:14px;padding:12px 14px;box-shadow:0 12px 30px rgba(0,0,0,.35)";document.body.appendChild(el)}
+ if(el.getAttribute("data-k")!==j.id+"|"+ada.length){el.setAttribute("data-k",j.id+"|"+ada.length);el.innerHTML=isi}
+}
+function kartu(){
+ var l=jd(),f=w.buka,r=l.map(function(j){var n=berikut(j);
+  return '<div class="row"><div class="l"><b>'+h(j.nama)+' · +'+h(j.hp)+'</b><span>'+teksJadwal(j)+(j.aktif?(n?' · berikutnya '+h(tglIndo(n)):''):' · dijeda')+'</span></div><div style="display:flex;gap:6px;flex-wrap:wrap"><button class="btn sm" data-wa="kirim:'+h(j.id)+'">Kirim sekarang</button><button class="btn line sm" data-wa="aktif:'+h(j.id)+'">'+(j.aktif?'⏸ Jeda':'▶ Aktifkan')+'</button><button class="x" aria-label="Hapus jadwal" data-wa="hapus:'+h(j.id)+'">✕</button></div></div>'}).join("");
+ return '<div class="card noprint" id="waJadwal" style="margin-top:16px;min-width:0"><h3>💬 Jadwal kirim laporan ke WhatsApp</h3><p class="k" style="margin:0 0 8px">Pilih kontak, hari, dan jam. Saat waktunya, aplikasi memunculkan pengingat; satu ketuk membuka WhatsApp ke kontak itu dengan ringkasan laporan sudah terisi. WhatsApp tidak mengizinkan kirim otomatis tanpa disentuh, jadi Anda tetap menekan Kirim. Pengingat muncul saat aplikasi dibuka. Nomor hanya disimpan di data aplikasi Anda.</p>'+
+ (r||'<p class="k">Belum ada jadwal.</p>')+
+ (l.length>=MAKS?'<p class="k">Batas '+MAKS+' jadwal tercapai.</p>':'<button class="btn line sm" data-wa="form" style="margin-top:8px">'+(f?'▴ Tutup form':'➕ Tambah jadwal')+'</button>')+
+ (f&&l.length<MAKS?'<form id="waForm" class="form" style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px"><label style="flex:1;min-width:150px">Nama kontak<input name="nama" maxlength="30" required placeholder="mis. Istri / Mitra"></label><label style="flex:1;min-width:150px">Nomor WhatsApp<input name="hp" inputmode="tel" required placeholder="08123456789"></label><label style="flex:1;min-width:130px">Ulangi<select name="frek"><option value="harian">Setiap hari</option><option value="mingguan" selected>Setiap minggu</option><option value="bulanan">Setiap bulan</option></select></label><label style="flex:1;min-width:120px">Hari (mingguan)<select name="hari">'+HARI.map(function(x,i){return '<option value="'+i+'"'+(i===1?' selected':'')+'>'+x+'</option>'}).join("")+'</select></label><label style="flex:1;min-width:120px">Tanggal (bulanan)<input name="tgl" type="number" min="1" max="31" value="1"></label><label style="flex:1;min-width:110px">Jam<input name="jam" type="time" value="08:00" required></label><button class="btn" style="flex:1 1 100%">Simpan jadwal</button></form>':'')+
+ '<p class="k" id="waPesan" role="status" style="margin:8px 0 0">'+h(w.pesan)+'</p></div>';
+}
+var l0=V.laporan;V.laporan=function(x){var o=l0(x);try{return o+kartu()}catch(er){return o}};
+document.addEventListener("submit",function(ev){
+ var f=ev.target;if(!f||f.id!=="waForm")return;ev.preventDefault();ev.stopImmediatePropagation();
+ var d=Object.fromEntries(new FormData(f)),hp=nomor(d.hp),nm=String(d.nama||"").trim().slice(0,30);
+ if(!nm){w.pesan="Isi nama kontak.";var pe=document.getElementById("waPesan");if(pe)pe.textContent=w.pesan;return}
+ if(!hp){w.pesan="Nomor WhatsApp tidak valid. Contoh: 08123456789 atau +628123456789.";var pe=document.getElementById("waPesan");if(pe)pe.textContent=w.pesan;return}
+ if(jd().length>=MAKS){w.pesan="Batas "+MAKS+" jadwal tercapai.";var pe=document.getElementById("waPesan");if(pe)pe.textContent=w.pesan;return}
+ jd().push({id:uid(),nama:nm,hp:hp,frek:d.frek==="harian"||d.frek==="bulanan"?d.frek:"mingguan",hari:Math.max(0,Math.min(6,+d.hari||0)),tgl:Math.max(1,Math.min(31,+d.tgl||1)),jam:/^\d{2}:\d{2}$/.test(d.jam)?d.jam:"08:00",aktif:true});
+ w.pesan="✓ Jadwal untuk "+nm+" disimpan.";w.buka=false;save();draw();banner();
+},true);
+document.addEventListener("click",function(ev){
+ var b=ev.target.closest&&ev.target.closest("[data-wa]");if(!b)return;
+ var q=b.dataset.wa.split(":"),a=q[0],id=q.slice(1).join(":"),l=jd(),j=l.filter(function(x){return x.id===id})[0];
+ if(a==="form"){w.buka=!w.buka;draw();return}
+ if(!j)return;
+ if(a==="kirim"){bukaWA(j);w.pesan="Membuka WhatsApp untuk "+j.nama+"…";draw();banner();return}
+ if(a==="tunda"){j.tunda=Date.now()+36e5;save();banner();return}
+ if(a==="lewat"){j.terakhir=kunci(new Date());delete j.tunda;save();banner();draw();return}
+ if(a==="aktif"){j.aktif=!j.aktif;save();draw();banner();return}
+ if(a==="hapus"){if(!confirm("Hapus jadwal untuk "+j.nama+"?"))return;l.splice(l.indexOf(j),1);save();w.pesan="Jadwal dihapus.";draw();banner()}
+});
+window.jcWaJatuhTempo=function(){try{return jd().filter(jadi).length}catch(e){return 0}};
+setInterval(banner,20000);setTimeout(banner,1500);
 })();
 </script>
 <script>(function(){function fit(){try{var a=document.querySelectorAll('.jcsl');for(var i=0;i<a.length;i++){var e=a[i];e.style.fontSize='';var f=parseFloat(getComputedStyle(e).fontSize),n=0;while(e.scrollWidth>e.clientWidth+1&&f>7&&n<60){f-=.4;e.style.fontSize=f+'px';n++}}}catch(x){}}
