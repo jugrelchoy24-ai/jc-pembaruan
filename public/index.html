@@ -273,6 +273,8 @@ window.JCENC={
  },
  kunci:function(){return sesHapus().then(function(){location.reload()})},
  cadangan:function(){return g0.call(LS,EK)},
+ sandiTeks:function(t){if(!st.aktif||!st.key)return Promise.reject(new Error("tidak aktif"));return sandi(st.key,{t:String(t)})},
+ bukaTeks:function(o){if(!st.aktif||!st.key||!o||b64(st.salt)!==o.s)return Promise.reject(new Error("kunci beda"));return crypto.subtle.decrypt({name:"AES-GCM",iv:ub64(o.iv)},st.key,ub64(o.ct)).then(function(pt){return JSON.parse(dec.decode(pt)).t})},
  setOnWrite:function(f){st.onw=f},
  terapkan:function(blobStr,pw){
   var blob;try{blob=JSON.parse(blobStr)}catch(e){return Promise.reject(new Error("format"))}
@@ -1250,6 +1252,154 @@ document.addEventListener("click",function(e){
   try{if(JSON.stringify(S)!==before){snap=before;tampil()}}catch(err){}
  },0);
 },true);
+})();
+</script>
+<script type="text/jc-app">
+/* Cadangan di server: salinan TERENKRIPSI (data + transaksi CSV) disimpan otomatis saat ada perubahan, saat Keluar, dan saat Unduh cadangan, lengkap dengan riwayat. */
+(function(){
+var daftar=null,muatSedang=false,pesan="",sedangKirim=false,timer=null;
+var K_AUTO="jc_srvbk_auto",K_T="jc_srvbk_t",K_D="jc_srvbk_dirty";
+function lsg(k){try{return localStorage.getItem(k)}catch(e){return null}}
+function lss(k,v){try{localStorage.setItem(k,v)}catch(e){}}
+function otomatis(){return lsg(K_AUTO)!=="0"}
+function cepat(){return lsg("jc_srvbk_fast")==="1"}
+function kotor(){return lsg(K_D)==="1"}
+function cfg(){try{return JSON.parse(lsg("jc_sync")||"null")||{}}catch(e){return{}}}
+function siap(c){return !!(c&&c.url&&c.token)}
+function aktif(){return !!(window.JCENC&&JCENC.aktif())}
+function api(m,q,body){var c=cfg();
+ return fetch(c.url.replace(/\/+$/,"")+"/backup"+(q||""),{method:m,headers:{"Content-Type":"application/json","X-JC-Token":c.token},body:body?JSON.stringify(body):undefined})
+  .then(function(r){return r.json().catch(function(){return{}}).then(function(d){return{ok:r.ok,s:r.status,d:d}})})}
+function wkt(t){try{return new Date(t).toLocaleString("id-ID",{day:"2-digit",month:"short",year:"numeric",hour:"2-digit",minute:"2-digit"})}catch(e){return t}}
+function kb(n){return Math.max(1,Math.round(n/1024))+" KB"}
+var LABEL={manual:"Manual",otomatis:"Otomatis",keluar:"Keluar",tutup:"Ditutup"};
+function csvS(){
+ var rows=[["Tanggal","Jenis","Kategori","Nominal","Catatan"]];
+ S.tx.slice().sort(function(a,b){return a.tgl.localeCompare(b.tgl)}).forEach(function(x){rows.push([x.tgl,x.tipe==="in"?"Pemasukan":"Pengeluaran",x.kat,x.nom,x.cat||""])});
+ return "﻿"+rows.map(function(r){return r.map(function(c){c=String(c);if(/^[=+\-@\t\r]/.test(c))c="'"+c;return '"'+c.replace(/"/g,'""')+'"'}).join(",")}).join("\r\n");
+}
+var snap=null;
+function petaTx(){var m={};(S.tx||[]).forEach(function(x){m[x.id]=1});return m}
+function ringkasUbah(){
+ if(!snap)return "";
+ var tambah=(S.tx||[]).filter(function(x){return !snap[x.id]}),n=0,now=petaTx();for(var k in snap)if(!now[k])n++;
+ var t=[];
+ if(tambah.length===1){var x=tambah[0];t.push("Tambah "+(x.tipe==="in"?"pemasukan":"pengeluaran")+" "+x.kat+" "+rp(x.nom)+(x.cat?" ("+x.cat+")":""))}
+ else if(tambah.length>1)t.push("Tambah "+tambah.length+" transaksi");
+ if(n)t.push("Hapus "+n+" transaksi");
+ return t.join("; ");
+}
+function catatan(kind){
+ var l=S.ext&&S.ext.log,a=ringkasUbah()||(l&&l.length&&l[l.length-1]&&l[l.length-1].a?String(l[l.length-1].a):"Perubahan data");
+ var rU=ringkasUbah();
+ if(kind==="keluar")return "Keluar dari aplikasi"+(rU?" · "+rU:"");
+ if(kind==="tutup")return "Aplikasi ditutup"+(rU?" · "+rU:"");
+ if(kind==="manual")return "Simpan manual · "+a;
+ return a;
+}
+function isi(){
+ var c=cfg(),h="";
+ if(!siap(c))return '<p class="k" style="margin:0">Hubungkan Sinkron antar perangkat dulu di <a href="#alat">Pengaturan</a> (alamat Worker dan token). Cadangan di server memakai Worker yang sama.</p>';
+ if(!aktif())return '<p class="k" style="margin:0">Aktifkan <b>Enkripsi data</b> di <a href="#alat">Pengaturan</a> dulu. Server hanya menerima cadangan yang sudah dienkripsi.</p>';
+ h+='<label style="display:flex;gap:10px;align-items:flex-start;margin:0 0 10px;cursor:pointer"><input type="checkbox" data-srv="auto"'+(otomatis()?' checked':'')+' style="margin-top:3px"><span><b>Simpan otomatis</b><br><span class="k">Setiap ada perubahan (paling cepat sekali tiap 10 menit), saat Keluar, dan saat aplikasi ditutup. Yang dikirim: data lengkap dan transaksi (CSV), keduanya terenkripsi.</span></span></label>';
+ var t=+lsg(K_T)||0;
+ h+='<p class="k" style="margin:0 0 8px">'+(t?'Terakhir tersimpan ke server: <b>'+esc(wkt(t))+'</b>.':'Belum ada yang tersimpan dari perangkat ini.')+(kotor()?' <b>Ada perubahan yang belum tersimpan.</b>':'')+'</p>';
+ h+='<div class="bgrp c" style="margin-bottom:10px"><button class="btn sm" type="button" data-srv="simpan"'+(sedangKirim?' disabled':'')+'>'+(sedangKirim?'Menyimpan…':'Simpan ke server sekarang')+'</button><button class="btn line sm" type="button" data-srv="muat">Segarkan riwayat</button></div>';
+ if(pesan)h+='<p class="k" id="srvPesan" role="status" style="margin:0 0 8px"><b>'+esc(pesan)+'</b></p>';
+ if(daftar===null)h+='<p class="k" style="margin:0">Memuat riwayat…</p>';
+ else if(daftar===false)h+='<p class="k neg" style="margin:0">Worker sinkron Anda belum diperbarui untuk fitur cadangan. Perbarui kodenya di Cloudflare (lihat panduan).</p>';
+ else if(!daftar.length)h+='<p class="k" style="margin:0">Belum ada cadangan di server.</p>';
+ else h+='<p class="k" style="margin:0 0 6px"><b>Riwayat cadangan ('+daftar.length+')</b></p><div class="listtx srvlist" tabindex="0" role="region" aria-label="Riwayat cadangan di server">'+daftar.map(function(x){
+  return '<div class="srvrow"><div><b>'+esc(wkt(x.t))+'</b> <span class="pill">'+esc(LABEL[x.kind]||x.kind)+'</span></div><div class="k" style="margin:2px 0 6px">'+esc(x.note||"")+' · '+kb(x.size)+'</div><div class="bgrp" style="gap:6px"><button class="btn line sm" type="button" data-srv="unduh:'+esc(x.id)+'">Unduh cadangan</button>'+(x.csv?'<button class="btn line sm" type="button" data-srv="csv:'+esc(x.id)+'">Unduh transaksi (.csv)</button>':'')+'<button class="x" type="button" aria-label="Hapus cadangan server" data-srv="hapus:'+esc(x.id)+'">✕</button></div></div>'}).join("")+'</div><p class="k" style="margin:8px 0 0;font-size:.78rem">Server menyimpan 10 cadangan manual dan 40 cadangan otomatis terakhir. Memulihkan: unduh cadangan, lalu Pengaturan, Enkripsi data, Pulihkan dari file, dengan kata sandi saat cadangan dibuat.</p>';
+ return h;
+}
+function segar(){var e=document.getElementById("srvBk");if(e)e.innerHTML=isi()}
+function muat(){
+ var c=cfg();if(!siap(c)||muatSedang)return;muatSedang=true;
+ api("GET").then(function(x){muatSedang=false;
+  if(x.ok&&Array.isArray(x.d.items))daftar=x.d.items;
+  else if(x.s===401){daftar=null;pesan="Token salah. Periksa di Pengaturan."}
+  else daftar=false;
+  segar()}).catch(function(){muatSedang=false;pesan="Tidak ada koneksi.";if(daftar===null)daftar=[];segar()});
+}
+function kabar(t){
+ var b=document.getElementById("srvToast");if(!b){b=document.createElement("div");b.id="srvToast";b.setAttribute("role","status");b.style.cssText="position:fixed;left:50%;transform:translateX(-50%);bottom:calc(80px + env(safe-area-inset-bottom,0px));z-index:9997;background:#141414;color:#F5E6B8;border:1.5px solid #D4A017;border-radius:12px;padding:10px 14px;font-size:14px;max-width:92vw;box-shadow:0 6px 24px rgba(0,0,0,.5)";document.body.appendChild(b)}
+ b.textContent=t;clearTimeout(kabar.t);kabar.t=setTimeout(function(){if(b.parentNode)b.remove()},4500);
+}
+function kirim(kind,note,diam){
+ var c=cfg();
+ if(!siap(c)||!aktif()){if(!diam){pesan="Sinkron dan Enkripsi harus aktif dulu.";segar()}return Promise.resolve(false)}
+ if(sedangKirim)return Promise.resolve(false);
+ var blob=JCENC.cadangan();if(!blob)return Promise.resolve(false);
+ sedangKirim=true;if(!diam){pesan="";}segar();
+ return JCENC.sandiTeks(csvS()).then(function(o){return api("PUT","",{blob:blob,csv:JSON.stringify(o),kind:kind,note:note})}).then(function(x){
+  sedangKirim=false;
+  if(x.ok&&x.d.backup){snap=petaTx();lss(K_D,"0");lss(K_T,String(Date.now()));pesan="Tersimpan di server ("+(LABEL[kind]||kind)+", "+wkt(x.d.t)+").";if(kind!=="otomatis"||!diam)kabar(pesan);muat();segar();return true}
+  if(x.s===401)pesan="Cadangan ke server gagal: token salah.";
+  else if(x.d&&x.d.backup===undefined&&(x.s===400||x.s===404||x.s===405)&&/valid|salah|didukung/i.test(String(x.d.error||""))){pesan="Cadangan ke server belum bisa: Worker sinkron belum diperbarui.";daftar=false}
+  else pesan="Cadangan ke server gagal: "+(x.d.error||x.s);
+  segar();return false;
+ }).catch(function(){sedangKirim=false;pesan="Cadangan ke server gagal: tidak ada koneksi. Akan dicoba lagi.";segar();return false});
+}
+/* otomatis: tiap ada perubahan data */
+function adaUbah(){
+ lss(K_D,"1");
+ if(!otomatis()||!siap(cfg())||timer)return;
+ var iv=cepat()?0:600000,deb=cepat()?700:20000,last=+lsg(K_T)||0,tunggu=Math.max(deb,last+iv-Date.now());
+ timer=setTimeout(function(){timer=null;if(kotor())kirim("otomatis",catatan("otomatis"),true)},tunggu);
+}
+try{snap=petaTx()}catch(e){}
+var orig=JCENC.setOnWrite,subs=[adaUbah];
+function fan(){subs.forEach(function(f){try{f()}catch(e){}})}
+JCENC.setOnWrite=function(f){subs.push(f);orig.call(JCENC,fan)};
+orig.call(JCENC,fan);
+/* saat keluar / kunci: simpan dulu bila ada perubahan */
+var k0=JCENC.kunci;
+JCENC.kunci=function(){
+ var lanjut=function(){return k0.call(JCENC)};
+ if(!otomatis()||!siap(cfg())||!aktif()||!kotor())return lanjut();
+ return new Promise(function(ok){setTimeout(ok,1000)}).then(function(){return Promise.race([kirim("keluar",catatan("keluar"),true),new Promise(function(r){setTimeout(r,4500)})])}).then(lanjut,lanjut);
+};
+document.addEventListener("visibilitychange",function(){
+ if(document.hidden&&otomatis()&&kotor()&&siap(cfg())&&aktif())kirim("tutup",catatan("tutup"),true);
+});
+function ambil(id,fn){
+ api("GET","?id="+encodeURIComponent(id)).then(function(x){
+  if(!x.ok){pesan="Gagal mengambil dari server.";segar();return}
+  fn(x.d)}).catch(function(){pesan="Tidak ada koneksi.";segar()});
+}
+function simpanFile(nama,teks,tipe){
+ var bl=new Blob([teks],{type:tipe}),a=document.createElement("a");
+ a.href=URL.createObjectURL(bl);a.download=nama;document.body.appendChild(a);a.click();a.remove();
+ setTimeout(function(){URL.revokeObjectURL(a.href)},4000);
+}
+document.addEventListener("click",function(e){
+ var j=e.target.closest&&e.target.closest('[data-bk="json"]');
+ if(j){setTimeout(function(){kirim("manual",catatan("manual"),false)},800);return}
+ var b=e.target.closest&&e.target.closest("[data-srv]");if(!b)return;
+ var a=b.dataset.srv;
+ if(a==="auto")return;
+ if(a==="simpan")kirim("manual",catatan("manual"),false);
+ else if(a==="muat"){daftar=null;pesan="";segar();muat()}
+ else if(a.indexOf("unduh:")===0)ambil(a.slice(6),function(d){if(!d.blob){pesan="Cadangan kosong.";segar();return}simpanFile("jc-finansial-server-"+String(d.t||"").slice(0,10)+".json",d.blob,"application/json");pesan="Cadangan server terunduh.";segar()});
+ else if(a.indexOf("csv:")===0)ambil(a.slice(4),function(d){
+  if(!d.csv){pesan="Cadangan ini tidak memuat CSV.";segar();return}
+  JCENC.bukaTeks(JSON.parse(d.csv)).then(function(t){simpanFile("jc-finansial-transaksi-server-"+String(d.t||"").slice(0,10)+".csv",t,"text/csv");pesan="Transaksi (CSV) terunduh.";segar()})
+   .catch(function(){pesan="CSV ini dibuat dengan kata sandi lama. Buka lewat Unduh cadangan lalu Pulihkan dari file.";segar()})});
+ else if(a.indexOf("hapus:")===0){
+  if(!b.dataset.siap){b.dataset.siap="1";b.textContent="Yakin?";setTimeout(function(){delete b.dataset.siap;if(b.isConnected)b.textContent="✕"},4000);return}
+  api("DELETE","?id="+encodeURIComponent(a.slice(6))).then(function(x){pesan=x.ok?"Cadangan di server dihapus.":"Gagal menghapus.";muat();segar()});
+ }
+});
+document.addEventListener("change",function(e){var t=e.target;if(t&&t.dataset&&t.dataset.srv==="auto"){lss(K_AUTO,t.checked?"1":"0");pesan=t.checked?"Simpan otomatis dinyalakan.":"Simpan otomatis dimatikan.";segar()}});
+var cs=document.createElement("style");cs.textContent=".srvlist{max-height:min(50vh,420px)}.srvrow{padding:10px 12px;border-bottom:1px solid var(--line)}.srvrow:last-child{border-bottom:0}";document.head.appendChild(cs);
+var pf0=V.profile;
+V.profile=function(h){
+ var k='<div class="card" style="margin-top:16px;min-width:0"><h3>☁️ Cadangan di server</h3><p class="k" style="margin:0 0 10px">Salinan terenkripsi disimpan di server Anda. Server tidak bisa membaca isinya.</p><div id="srvBk">'+isi()+'</div></div>';
+ var r=pf0(h);
+ setTimeout(function(){if(daftar===null&&siap(cfg())&&aktif())muat()},60);
+ return /<\/div>\s*$/.test(r)?r.replace(/<\/div>\s*$/,k+"</div>"):r+k;
+};
 })();
 </script>
 <script type="text/jc-app">
@@ -2776,9 +2926,24 @@ st.textContent='html[data-tema="gelap"]{--bg:#121212;--card:#1C1B18;--alt:#24221
 '.btn.on,.btn.line.on,.btn[aria-selected=\"true\"],.btn[aria-pressed=\"true\"],#btnCekBar .tog[aria-expanded=\"true\"]{background:linear-gradient(135deg,#F2CE5B,#D4A017)!important;color:#111!important;border-color:#9C7208!important;box-shadow:0 0 0 2px rgba(156,114,8,.3),0 2px 6px rgba(0,0,0,.18);font-weight:800}'+
 '.btn.on::before,.btn[aria-selected=\"true\"]::before,.btn[aria-pressed=\"true\"]::before{content:\"✓ \";font-weight:900;margin-right:3px}#btnCekBar .tog[aria-expanded=\"true\"] .bd{background:#111;color:#F2CE5B}';
 document.head.appendChild(st);
+/* Tema warna tambahan: Crypto, Tambang Rakyat, K3. Hanya mengubah warna; isi dan fungsi aplikasi tetap. */
+var TEMA2={
+ crypto:{bg:"#0B1020",card:"#141B2E",alt:"#1B2440",ink:"#E8ECF8",muted:"#9AA6C6",line:"#2A3558",em:"#FFC15E",gold:"#F7931A",gold2:"#FFC15E"},
+ tambang:{bg:"#F6EFE2",card:"#FFFBF3",alt:"#F1E5CD",ink:"#2A2015",muted:"#756650",line:"#E3D3B1",em:"#9A5B0F",gold:"#C77D12",gold2:"#E8A93A"},
+ k3:{bg:"#FFFFFF",card:"#FFFFFF",alt:"#FFF3E0",ink:"#161616",muted:"#5C564C",line:"#FFD6A3",em:"#B34700",gold:"#FF7A00",gold2:"#FFB300"}
+};
+(function(){var c="";Object.keys(TEMA2).forEach(function(n){var v=TEMA2[n],s='html[data-tema="'+n+'"]';
+ c+=s+'{--bg:'+v.bg+';--card:'+v.card+';--alt:'+v.alt+';--ink:'+v.ink+';--muted:'+v.muted+';--line:'+v.line+';--em:'+v.em+';--gold:'+v.gold+';--gold2:'+v.gold2+'}'+
+ s+' body,'+s+' .main{background:'+v.bg+';color:var(--ink)}'+
+ s+' .tile,'+s+' .card,'+s+' .notif,'+s+' dialog{background:var(--card);color:var(--ink)}'+
+ s+' input,'+s+' select,'+s+' textarea{background:var(--alt);color:var(--ink);border-color:var(--line)}'+
+ s+' .btn.line{color:var(--ink);border-color:var(--line)}'+s+' .tbl th{color:var(--muted);background:var(--card)}'+s+' .tbl td,'+s+' .tbl th{border-color:var(--line)}'+
+ s+' .avt{background:var(--card);color:var(--ink)}'+s+' .pill{background:var(--alt);color:var(--ink)}'+s+' .empty{background:var(--card);color:var(--muted)}'+
+ s+' .bar{background:var(--alt)}'+s+' .row{border-color:var(--line)}'+s+' .fotobox{background:var(--alt)}'+s+' .syncpill.bad{background:var(--card)}'});
+ var e=document.createElement("style");e.textContent=c;document.head.appendChild(e)})();
 function terapkan(){
  var s=E().set,t=s.tema||"auto",gelap=t==="gelap"||(t==="auto"&&window.matchMedia&&matchMedia("(prefers-color-scheme: dark)").matches&&false);
- document.documentElement.setAttribute("data-tema",gelap?"gelap":"terang");
+ document.documentElement.setAttribute("data-tema",gelap?"gelap":(TEMA2[t]?t:"terang"));
  document.documentElement.style.fontSize=(s.huruf&&s.huruf!==100)?s.huruf+"%":"";
 }
 window.terapkanTema=terapkan;
@@ -2874,7 +3039,7 @@ V.alat=function(h){
  (e.pin?'<div class="bgrp c"><button class="btn sm" data-pin="kunci">Kunci sekarang</button><button class="btn line sm" data-pin="ubah">Ubah PIN</button><button class="btn line sm" data-pin="hapus">Hapus PIN</button></div>':'<div class="bgrp c"><button class="btn sm" data-pin="ubah">Pasang PIN</button></div>')+
  '<form id="pinForm" hidden style="margin-top:10px;display:grid;gap:8px;max-width:260px">'+(e.pin?'<label>PIN lama<input name="lama" type="password" inputmode="numeric" maxlength="8" autocomplete="off"></label>':'')+'<label>PIN baru<input name="baru" type="password" inputmode="numeric" maxlength="8" autocomplete="off"></label><label>Ulangi PIN baru<input name="ulang" type="password" inputmode="numeric" maxlength="8" autocomplete="off"></label><label style="display:flex;gap:8px;align-items:center;flex-direction:row"><input type="checkbox" data-lihatpin style="width:auto"> Tampilkan PIN</label><div class="bgrp c"><button class="btn sm" type="submit">Simpan PIN</button><button class="btn line sm" type="button" data-pin="batal">Batal</button></div></form><p id="pinMsg" class="k" role="status" style="margin:8px 0 0"></p>'+
  '<p class="k" style="margin:8px 0 0">PIN ini mengunci tampilan aplikasi. Ia bukan enkripsi, dan data tetap tersimpan di perangkat ini (tidak terenkripsi). Sidik jari belum tersedia di sini.</p></div>'+
- '<div class="card"><h3>🎨 Tampilan</h3><p class="k" style="margin:0 0 6px">Tema</p>'+seg("tema",[["terang","Terang"],["gelap","Gelap"]],s.tema==="gelap"?"gelap":"terang")+
+ '<div class="card"><h3>🎨 Tampilan</h3><p class="k" style="margin:0 0 6px">Tema</p>'+seg("tema",[["terang","Terang"],["gelap","Gelap"],["crypto","₿ Crypto"],["tambang","⛏️ Tambang Rakyat"],["k3","🦺 K3"]],(s.tema==="gelap"||TEMA2[s.tema])?s.tema:"terang")+
  '<p class="k" style="margin:12px 0 6px">Ukuran huruf</p>'+seg("huruf",[[90,"Kecil"],[100,"Normal"],[115,"Besar"],[130,"Sangat besar"]],s.huruf||100)+'</div>'+
  '<div class="card"><h3>🏢 Identitas laporan</h3><form id="usahaForm" class="form" style="display:grid;gap:8px"><label>Nama usaha<input name="usaha" maxlength="80" value="'+esc(s.usaha||"")+'" placeholder="Contoh: CV Jugrel Mining"></label><label>Kontak atau alamat<input name="kontak" maxlength="120" value="'+esc(s.kontak||"")+'" placeholder="Alamat atau nomor telepon"></label><div class="bgrp c"><button class="btn sm" type="submit">Simpan</button></div></form><p class="k" style="margin:8px 0 0">Tampil sebagai kop di semua Laporan yang dicetak atau diunduh (Cetak, PDF, Word, PowerPoint, Excel, HTML).</p><p id="usahaMsg" class="k pos" role="status" style="margin:6px 0 0"></p></div>'+
  '</div>'+
