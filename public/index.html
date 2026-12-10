@@ -1798,7 +1798,9 @@ function isiLaporanSemua(){
   var tm=ringkasTambang(b.t.filter(function(x){return x.usaha==="tambang"}));
  o+='<div class="card" style="margin-bottom:16px"><h3>Usaha Tambang</h3><div class="scroll"><table class="tbl">'+[["Modal pengolahan",tm.modal],["Hasil pengolahan",tm.hasil],["Laba / rugi usaha",tm.laba],["Aset tambang dibeli",tm.aset],["Biaya perawatan",tm.rawat]].map(function(r){return '<tr><td>'+r[0]+'</td><td class="r '+(r[0].indexOf("Laba")===0?(r[1]>=0?"pos":"neg"):"")+'">'+rp(r[1])+'</td></tr>'}).join("")+'</table></div></div>';
  var pr=proyekRows(b.t);
- if(pr.length)o+='<div class="card" style="margin-bottom:16px"><h3>Laba per proyek tambang</h3><div class="scroll"><table class="tbl"><tr><th>Proyek / lokasi</th><th class="r">Modal</th><th class="r">Hasil</th><th class="r">Laba / rugi</th></tr>'+pr.map(function(r){return '<tr><td>'+esc(r[0])+'</td><td class="r">'+rp(r[1])+'</td><td class="r">'+rp(r[2])+'</td><td class="r '+(r[3]<0?"neg":"pos")+'"><b>'+rp(r[3])+'</b></td></tr>'}).join("")+'</table></div><p class="k" style="margin:8px 0 0">Dihitung dari transaksi tambang yang diberi label proyek.</p></div>';
+ if(pr.length)o+='<div class="card" style="margin-bottom:16px"><h3>Laba per proyek tambang</h3><div class="scroll"><table class="tbl"><tr><th>Proyek / lokasi</th><th class="r">Modal</th><th class="r">Hasil</th><th class="r">Laba / rugi</th><th>Status</th></tr>'+pr.map(function(r){return '<tr><td>'+esc(r[0])+'</td><td class="r">'+rp(r[1])+'</td><td class="r">'+rp(r[2])+'</td><td class="r '+(r[3]<0?"neg":"pos")+'"><b>'+rp(r[3])+'</b></td><td><b class="'+(r[5]==="Rugi"?"neg":r[5]==="Selesai"?"pos":"")+'">'+esc(r[5]||"-")+'</b></td></tr>'}).join("")+'</table></div><p class="k" style="margin:8px 0 0">Dihitung dari transaksi tambang yang diberi label proyek.</p></div>';
+ var rc=rincianProyek(b.t);
+ if(rc.length)o+='<div class="card" style="margin-bottom:16px"><h3>Rincian keterangan per proyek tambang</h3><div class="scroll"><table class="tbl"><tr><th>Proyek / status</th><th>Tanggal</th><th>Jenis</th><th>Keterangan</th><th class="r">Nominal</th></tr>'+rc.map(function(r){return '<tr><td>'+esc(r[0])+'</td><td>'+esc(r[1])+'</td><td>'+esc(r[2])+'</td><td>'+esc(r[3])+'</td><td class="r '+(r[4]<0?"neg":"pos")+'">'+(r[4]<0?"-":"+")+rp(Math.abs(r[4]))+'</td></tr>'}).join("")+'</table></div><p class="k" style="margin:8px 0 0">Keterangan sesuai yang diinput di transaksi, dikelompokkan menurut label proyek dan statusnya.</p></div>';
  var re=ringkasEmas(b.t);
  o+='<div class="card" style="margin-bottom:16px"><h3>Investasi Emas</h3><div class="scroll"><table class="tbl">'+[["Pembelian emas ("+String(Math.round(re.gb*10000)/10000).replace(".",",")+" g)",re.beli],["Penjualan emas ("+String(Math.round(re.gj*10000)/10000).replace(".",",")+" g)",re.jual],["Untung / rugi terealisasi periode ini",re.real],["Emas dimiliki kini ("+String(h.emasGram).replace(".",",")+" g), modal sisa",h.emasModal],["Nilai emas kini",h.emasNilai],["Untung / rugi belum terealisasi",h.emasGram>0&&h.emasKini>0?h.emasNilai-h.emasModal:0]].map(function(r){return '<tr><td>'+r[0]+'</td><td class="r '+(/untung/i.test(r[0])?(r[1]>=0?"pos":"neg"):"")+'">'+rp(r[1])+'</td></tr>'}).join("")+'</table></div></div>';
  var ap=KAT.filter(function(k){return (S.ang[k]||0)>0||b.kat[k]>0});
@@ -1806,7 +1808,7 @@ function isiLaporanSemua(){
   var bt=(S.ang[k]||0)*b.n,u=b.kat[k],tb=k==="Tabungan",st=tb?(u>=bt&&bt>0?"Target tercapai":"Berjalan"):bt>0?(u>bt?"Perhatian":"Baik"):"Tanpa batas";
   return '<tr><td>'+esc(k)+(tb?' (target)':'')+'</td><td class="r">'+rp(bt)+'</td><td class="r">'+rp(u)+'</td><td class="r">'+rp(bt-u)+'</td><td>'+(st==="Perhatian"||st==="Baik"?lencana(st):esc(st))+'</td></tr>'}).join("")+'</table></div>':'<p class="k" style="margin:0">Belum ada anggaran atau pengeluaran bulan ini.</p>')+'</div>';
  var tt=b.t.slice().sort(function(a,c){return a.tgl.localeCompare(c.tgl)});
- o+='<div class="card"><h3>Daftar transaksi '+esc(namaBln(bln))+' ('+tt.length+')</h3>'+(tt.length?'<div class="scroll"><table class="tbl"><tr><th>Tanggal</th><th>Kategori</th><th>Catatan</th><th class="r">Nominal</th></tr>'+tt.slice(0,300).map(function(x){return '<tr><td>'+esc(x.tgl)+'</td><td>'+esc(x.kat)+'</td><td>'+esc(x.cat||"")+'</td><td class="r '+(x.tipe==="in"?"pos":"neg")+'">'+(x.tipe==="in"?"+":"-")+rp(x.nom)+'</td></tr>'}).join("")+'</table></div>'+(tt.length>300?'<p class="k">Hanya 300 transaksi pertama yang ditampilkan.</p>':''):'<p class="k" style="margin:0">Tidak ada transaksi pada bulan ini.</p>')+'</div>';
+ o+='<div class="card"><h3>Daftar transaksi '+esc(namaBln(bln))+' ('+tt.length+')</h3>'+(tt.length?'<div class="scroll"><table class="tbl"><tr><th>Tanggal</th><th>Kategori</th><th>Catatan</th><th class="r">Nominal</th></tr>'+tt.slice(0,300).map(function(x){return '<tr><td>'+esc(x.tgl)+'</td><td>'+esc(x.kat)+'</td><td>'+esc((x.cat||"")+labelProyek(x.id))+'</td><td class="r '+(x.tipe==="in"?"pos":"neg")+'">'+(x.tipe==="in"?"+":"-")+rp(x.nom)+'</td></tr>'}).join("")+'</table></div>'+(tt.length>300?'<p class="k">Hanya 300 transaksi pertama yang ditampilkan.</p>':''):'<p class="k" style="margin:0">Tidak ada transaksi pada bulan ini.</p>')+'</div>';
  return o;
 }
 
@@ -1823,7 +1825,7 @@ function idKatJudul(t){
  if(t.indexOf("Ringkasan bulan")===0)return "ring";
  if(t.indexOf("Posisi kekayaan")===0)return "kaya";
  if(t.indexOf("Tabungan, Piutang")===0)return "tpa";
- if(t.indexOf("Usaha Tambang")===0||t.indexOf("Laba per proyek")===0)return "tambang";
+ if(t.indexOf("Usaha Tambang")===0||t.indexOf("Laba per proyek")===0||t.indexOf("Rincian keterangan per proyek")===0)return "tambang";
  if(t.indexOf("Investasi Emas")===0)return "emas";
  if(t.indexOf("Anggaran dan")===0)return "ang";
  if(t.indexOf("Daftar transaksi")===0)return "trx";
@@ -1874,7 +1876,9 @@ function susun(){
   var tm=ringkasTambang(b.t.filter(function(x){return x.usaha==="tambang"}));
  S_.push({t:"Usaha Tambang",cols:[{h:"Item"},{h:"Nominal",u:1}],rows:[["Modal pengolahan",tm.modal],["Hasil pengolahan",tm.hasil],["Laba / rugi usaha",tm.laba],["Aset tambang dibeli",tm.aset],["Biaya perawatan",tm.rawat]]});
  var pr=proyekRows(b.t);
- if(pr.length)S_.push({t:"Laba per proyek tambang",ket:"Dihitung dari transaksi tambang yang diberi label proyek.",cols:[{h:"Proyek / lokasi"},{h:"Modal",u:1},{h:"Hasil",u:1},{h:"Laba / rugi",u:1}],rows:pr.map(function(r){return[r[0],r[1],r[2],r[3]]})});
+ if(pr.length)S_.push({t:"Laba per proyek tambang",ket:"Dihitung dari transaksi tambang yang diberi label proyek.",cols:[{h:"Proyek / lokasi"},{h:"Modal",u:1},{h:"Hasil",u:1},{h:"Laba / rugi",u:1},{h:"Status"}],rows:pr.map(function(r){return[r[0],r[1],r[2],r[3],r[5]||"-"]})});
+ var rc=rincianProyek(b.t);
+ if(rc.length)S_.push({t:"Rincian keterangan per proyek tambang",ket:"Keterangan sesuai yang diinput di transaksi, dikelompokkan menurut label proyek dan statusnya.",cols:[{h:"Proyek / status"},{h:"Tanggal"},{h:"Jenis"},{h:"Keterangan"},{h:"Nominal",u:1}],rows:rc});
  var re=ringkasEmas(b.t);
  S_.push({t:"Investasi Emas",cols:[{h:"Item"},{h:"Nominal",u:1}],rows:[["Pembelian emas ("+String(Math.round(re.gb*10000)/10000).replace(".",",")+" g)",re.beli],["Penjualan emas ("+String(Math.round(re.gj*10000)/10000).replace(".",",")+" g)",re.jual],["Untung / rugi terealisasi periode ini",re.real],["Emas dimiliki kini ("+String(h.emasGram).replace(".",",")+" g), modal sisa",h.emasModal],["Nilai emas kini",h.emasNilai],["Untung / rugi belum terealisasi",h.emasGram>0&&h.emasKini>0?h.emasNilai-h.emasModal:0]]});
  var ap=KAT.filter(function(k){return (S.ang[k]||0)>0||b.kat[k]>0});
@@ -1882,7 +1886,7 @@ function susun(){
   var bt=(S.ang[k]||0)*b.n,u=b.kat[k],tb=k==="Tabungan";
   return [k+(tb?" (target)":""),bt,u,bt-u,tb?(u>=bt&&bt>0?"Target tercapai":"Berjalan"):bt>0?(u>bt?"Perhatian":"Baik"):"Tanpa batas"]})});
  var tt=b.t.slice().sort(function(a,c){return a.tgl.localeCompare(c.tgl)});
- S_.push({t:"Daftar transaksi",cols:[{h:"Tanggal"},{h:"Jenis"},{h:"Kategori"},{h:"Catatan"},{h:"Nominal",u:1}],rows:tt.slice(0,2000).map(function(x){return [x.tgl,x.tipe==="in"?"Pemasukan":"Pengeluaran",x.kat,String(x.cat||""),x.tipe==="in"?x.nom:-x.nom]}),trx:1});
+ S_.push({t:"Daftar transaksi",cols:[{h:"Tanggal"},{h:"Jenis"},{h:"Kategori"},{h:"Catatan"},{h:"Nominal",u:1}],rows:tt.slice(0,2000).map(function(x){return [x.tgl,x.tipe==="in"?"Pemasukan":"Pengeluaran",x.kat,String(x.cat||"")+labelProyek(x.id),x.tipe==="in"?x.nom:-x.nom]}),trx:1});
   var poin=[{t:"Kekayaan bersih: "+rp(h.nw)+" (kas "+rp(h.saldo)+", tabungan "+rp(h.tab)+", aset "+rp(h.aset+h.asetTx)+", piutang "+rp(h.piu)+", crypto "+rp(h.krip)+", emas "+rp(h.emasNilai)+", utang "+rp(h.utang)+")."},
   {t:"Periode ini: pemasukan "+rp(b.masuk)+", pengeluaran "+rp(b.keluar)+", selisih "+rp(b.masuk-b.keluar)+"."}];
  ind.forEach(function(x){if(x[2]==="Perhatian")poin.push({m:1,t:x[0]+": "+x[1]+". "+x[3]})});
@@ -1897,7 +1901,16 @@ function susun(){
  return {poin:poin.slice(0,8),kpi:[["Kekayaan bersih",h.nw],["Pemasukan",b.masuk],["Pengeluaran",b.keluar],["Selisih (arus kas)",b.masuk-b.keluar]],ket:perh?perh+" hal perlu diperhatikan.":"Kondisi keuangan terlihat sehat.",judul:"Laporan Keuangan "+namaBln(bln),usaha:IDN().usaha,sub:IDN().usaha+(IDN().kontak?" ("+IDN().kontak+")":"")+" · dibuat "+tgl(0),sek:S_.filter(katLolos),cetak:cetakMode};
 }
 function IDN(){var e=(window.EX?EX():{set:{}}).set||{};return{usaha:(e.usaha||"").trim()||"J^C Finansial",kontak:(e.kontak||"").trim()}}
-function proyekRows(t){var e=window.EX?EX():null;if(!e||!e.proyek||!e.proyek.length)return[];return e.proyek.map(function(p){var q=t.filter(function(x){return x.usaha==="tambang"&&e.px[x.id]===p.id}),m=function(j){return q.filter(function(x){return x.tj===j}).reduce(function(a,x){return a+x.nom},0)},md=m("modal"),hs=m("hasil");return[p.nama,md,hs,hs-md,q.length]}).filter(function(r){return r[4]>0})}
+var JNS_TM={modal:"Modal pengolahan",rawat:"Biaya perawatan",hasil:"Hasil pengolahan",aset:"Aset tambang",biaya:"Biaya"};
+function labelProyek(id){try{var e=window.EX?EX():null;if(!e||!e.px||!e.px[id])return"";var p=e.proyek.filter(function(q){return q.id===e.px[id]})[0];return p?" · Proyek: "+p.nama:""}catch(er){return""}}
+function rincianProyek(t){
+ var e=window.EX?EX():null;if(!e)return[];
+ var l=t.filter(function(x){return x.usaha==="tambang"&&JNS_TM[x.tj]});if(!l.length)return[];
+ var nm=function(x){var p=e.px[x.id]&&e.proyek.filter(function(q){return q.id===e.px[x.id]})[0];return p?p.nama:""};
+ var lab=function(x){var n=nm(x);if(!n)return "Tanpa proyek";var st=window.jcStatusProyek?window.jcStatusProyek(e.px[x.id]):"";return n+(st?" ("+st+")":"")};
+ return l.slice().sort(function(a,c){var A=nm(a)||"\uffff",C=nm(c)||"\uffff";return A===C?a.tgl.localeCompare(c.tgl):A.localeCompare(C)}).slice(0,300).map(function(x){return [lab(x),x.tgl,JNS_TM[x.tj],String(x.cat||"").replace(/^[^:]{3,30}:\s*/,"")||String(x.cat||"-"),x.tipe==="in"?x.nom:-x.nom]});
+}
+function proyekRows(t){var e=window.EX?EX():null;if(!e||!e.proyek||!e.proyek.length)return[];return e.proyek.map(function(p){var q=t.filter(function(x){return x.usaha==="tambang"&&e.px[x.id]===p.id}),m=function(j){return q.filter(function(x){return x.tj===j}).reduce(function(a,x){return a+x.nom},0)},md=m("modal"),hs=m("hasil");return[p.nama,md,hs,hs-md,q.length,(window.jcStatusProyek?window.jcStatusProyek(p.id):"")]}).filter(function(r){return r[4]>0})}
 function sel(c,col){return col.u?rp(c):String(c)}
 
 async function buatPDF(d){
@@ -4404,7 +4417,7 @@ function hasilLap(){
   (r.ton>0?'<div class="card"><div class="k">Total hasil (ton)</div><div class="v">'+h(String(Math.round(r.ton*100)/100).replace(".",","))+'</div></div>':'')+'<div class="card"><div class="k">Jumlah catatan</div><div class="v">'+r.n+'</div></div></div>';
  var bl={};t.forEach(function(x){(bl[x.tgl.slice(0,7)]=bl[x.tgl.slice(0,7)]||[]).push(x)});
  s+='<div class="scroll"><table class="tbl"><tr><th>Bulan</th><th class="r">Modal</th><th class="r">Biaya</th><th class="r">Hasil</th><th class="r">Laba</th></tr>'+Object.keys(bl).sort().reverse().map(function(m){var q=ringkasPx(bl[m]);return '<tr><td>'+h(namaBulan(m))+'</td><td class="r">'+rpf(q.mo)+'</td><td class="r">'+rpf(q.bi+q.ra)+'</td><td class="r">'+rpf(q.ha)+'</td><td class="r '+(q.laba>=0?"pos":"neg")+'">'+rpf(q.laba)+'</td></tr>'}).join("")+'</table></div>';
- s+='<div class="scroll" style="margin-top:10px"><table class="tbl"><tr><th>Tanggal</th><th>Jenis</th><th>Catatan</th><th class="r">Nominal</th></tr>'+t.slice(0,60).map(function(x){return '<tr><td>'+h(x.tgl)+'</td><td>'+h(TJN[x.tj])+'</td><td>'+h(x.cat||"")+'</td><td class="r">'+rpf(x.nom)+'</td></tr>'}).join("")+'</table></div>'+(t.length>60?'<p class="k">Menampilkan 60 terbaru dari '+t.length+' catatan. CSV memuat semuanya.</p>':'');
+ s+='<div class="scroll" style="margin-top:10px"><table class="tbl"><tr><th>Tanggal</th><th>Jenis</th><th>Catatan</th><th class="r">Nominal</th></tr>'+t.slice(0,60).map(function(x){return '<tr><td>'+h(x.tgl)+'</td><td>'+h(TJN[x.tj])+'</td><td>'+h(x.cat||"")+(E().px[x.id]&&namaPx(E().px[x.id])?' <span class="k">· Proyek: '+h(namaPx(E().px[x.id]))+'</span>':'')+'</td><td class="r">'+rpf(x.nom)+'</td></tr>'}).join("")+'</table></div>'+(t.length>60?'<p class="k">Menampilkan 60 terbaru dari '+t.length+' catatan. CSV memuat semuanya.</p>':'');
  s+='<div class="bgrp noprint" style="margin-top:10px"><button class="btn sm" type="button" data-lp="cetak">🖨️ Cetak</button><button class="btn line sm" type="button" data-lp="csv">⬇ CSV</button><button class="btn line sm" type="button" data-lp="drv">📤 CSV ke Drive</button></div><p id="lpMsg" class="k noprint" role="status" style="margin:8px 0 0">'+h(lp.msg)+'</p>';
  return s;
 }
@@ -4534,6 +4547,7 @@ window.jcNotifPx=function(){
  return a};
 window.jcPilTx=function(id){try{var e=E(),pid=e.px[id];if(!pid)return"";var p=e.proyek.filter(function(x){return x.id===pid})[0];if(!p)return"";var st=statusPx(p);return '<br>'+pilStatus(st.s)+' <span class="k">'+h(p.nama)+(p.tempo?' · tempo '+h(p.tempo):'')+'</span>'}catch(er){return""}};
 window.jcStatusLine=function(pid){try{var p=E().proyek.filter(function(x){return x.id===pid})[0];if(!p)return"";var st=statusPx(p);return '<div class="k" style="margin:0 0 8px">Status: '+pilStatus(st.s)+' · '+h(st.cat)+(p.mulai||st.awal?' · mulai '+h(p.mulai||st.awal):'')+(p.tempo?' · jatuh tempo '+h(p.tempo):'')+'</div>'}catch(er){return""}};
+window.jcStatusProyek=function(pid){try{var p=E().proyek.filter(function(x){return x.id===pid})[0];return p?statusPx(p).s:""}catch(er){return""}};
 window.jcStatusRugi=function(){return E().proyek.filter(function(p){return statusPx(p).s==="Rugi"}).length};
 function daftarGrup(){
  var e=E(),q=gs.q.toLowerCase(),l=S.tx.filter(function(x){return x.usaha==="tambang"&&TJN[x.tj]&&!e.px[x.id]&&(!q||(String(x.cat||"")+" "+TJN[x.tj]+" "+x.tgl).toLowerCase().indexOf(q)>=0)}).sort(function(a,b){return b.tgl.localeCompare(a.tgl)});
@@ -4542,6 +4556,17 @@ function isiGrup(){
  var l=daftarGrup(),sh=l.slice(0,40);
  return (l.length?'<div class="k" style="margin:6px 0">Menampilkan '+sh.length+' dari '+l.length+' catatan yang belum masuk proyek.</div>':'<p class="k" style="margin:6px 0">Tidak ada catatan pengolahan yang belum dikelompokkan'+(gs.q?' untuk pencarian ini':'')+'.</p>')+
   sh.map(function(x){return '<label class="row" style="display:flex;gap:8px;align-items:center;cursor:pointer"><input type="checkbox" data-gck="'+h(x.id)+'"'+(gs.pil[x.id]?' checked':'')+' style="width:auto;flex:none"><span class="l" style="min-width:0"><b>'+h(TJN[x.tj])+' · '+rpf(x.nom)+'</b><span>'+h(x.tgl)+(x.cat?' · '+h(String(x.cat).slice(0,50)):'')+'</span></span></label>'}).join("")}
+function rincianPx(p){
+ var t=txPx(p.id).sort(function(a,b){return a.tgl.localeCompare(b.tgl)});if(!t.length)return"";
+ return '<details style="margin-top:6px"><summary style="cursor:pointer;font-weight:700">📋 Rincian keterangan ('+t.length+' catatan)</summary>'+t.slice(0,100).map(function(x){return '<div class="row" style="min-width:0"><div class="l" style="min-width:0"><b>'+h(TJN[x.tj])+' · '+(x.tipe==="in"?"+":"-")+rpf(x.nom)+'</b><span style="overflow-wrap:anywhere">'+h(x.tgl)+' · '+h(String(x.cat||"").replace(/^[^:]{3,30}:\s*/,"")||"-")+'</span></div></div>'}).join("")+(t.length>100?'<div class="k">Menampilkan 100 catatan terbaru dari '+t.length+'.</div>':'')+'</details>';
+}
+function kartuStatusAng(){
+ var ps=E().proyek;if(!ps.length)return"";
+ var jml={Berproses:0,Selesai:0,Rugi:0};
+ var rows=ps.map(function(p){var st=statusPx(p),r=st.r;jml[st.s]=(jml[st.s]||0)+1;
+  return '<div class="row" style="min-width:0"><div class="l" style="min-width:0"><b>'+h(p.nama)+'</b><span style="overflow-wrap:anywhere">'+h(st.cat)+(p.tempo?' · jatuh tempo '+h(p.tempo):'')+'<br>Modal '+rpf(r.mo+r.bi+r.ra)+' · hasil '+rpf(r.ha)+' · <b class="'+(r.laba>=0?"pos":"neg")+'">'+(r.laba>=0?"laba":"rugi")+' '+rpf(Math.abs(r.laba))+'</b></span></div><div>'+pilStatus(st.s)+'</div></div>'}).join("");
+ return '<div class="card" id="statusProyekAng" style="margin-top:16px;min-width:0"><h3>⏳ Status proyek usaha tambang</h3><p class="k" style="margin:0 0 8px">Sama dengan halaman Usaha Tambang: ⏳ Berproses '+jml.Berproses+' · ✅ Selesai '+jml.Selesai+' · 🔻 Rugi '+jml.Rugi+'. Atur mulai dan jatuh tempo di halaman Usaha Tambang.</p>'+rows+'<a href="#tambang" style="color:var(--em);font-weight:700;display:inline-block;margin-top:8px">Atur di Usaha Tambang</a></div>';
+}
 function kartuStatus(){
  var e=E(),ps=e.proyek,td=tgl(0);
  var blok=ps.map(function(p){var st=statusPx(p),r=st.r;
@@ -4550,6 +4575,7 @@ function kartuStatus(){
    '<div style="display:flex;gap:8px;flex-wrap:wrap;margin:6px 0"><label style="flex:1;min-width:130px">Mulai<input type="date" value="'+h(p.mulai||"")+'" data-pxd="mulai:'+h(p.id)+'"></label><label style="flex:1;min-width:130px">Jatuh tempo<input type="date" value="'+h(p.tempo||"")+'" data-pxd="tempo:'+h(p.id)+'"></label></div>'+
    (st.awal?'<div class="k">Mulai '+h(st.awal)+(p.mulai?'':' (otomatis dari catatan pertama)')+(st.hari!=null?' · berjalan '+st.hari+' hari':'')+' · '+st.n+' catatan</div>':'')+
    '<div class="k">Modal '+rpf(r.mo)+' · biaya perawatan '+rpf(r.ra)+' · hasil '+rpf(r.ha)+' · <b class="'+(r.laba>=0?"pos":"neg")+'">'+(r.laba>=0?'laba':'rugi')+(st.s==="Berproses"?' sementara ':' ')+rpf(Math.abs(r.laba))+'</b></div>'+
+   rincianPx(p)+
    '<div style="margin-top:8px"><button class="btn line sm" data-pxtutup="'+h(p.id)+'">'+(p.tutup?'↩️ Buka lagi (Berproses)':'✅ Tandai selesai')+'</button></div></div>'}).join("");
  var opt=ps.map(function(p){return '<option value="'+h(p.id)+'"'+(gs.tuj===p.id?' selected':'')+'>'+h(p.nama)+'</option>'}).join("");
  return '<div class="card" id="statusPx" style="margin-top:16px;min-width:0"><h3>⏳ Status pengolahan</h3><p class="k" style="margin:0 0 8px">Atur waktu mulai dan jatuh tempo tiap proyek. Status otomatis: <b>Berproses</b> selama belum lewat jatuh tempo; <b>Selesai</b> bila ditandai selesai atau hasil menutup biaya; <b>Rugi</b> bila hasil lebih kecil dari modal dan biaya. Hanya label proyek yang disimpan, catatan transaksi tidak diubah.</p>'+
@@ -4578,7 +4604,7 @@ document.addEventListener("click",function(ev){var b=ev.target.closest&&ev.targe
 var np0=window.jcNotifTambang;window.jcNotifTambang=function(){return np0().concat(window.jcNotifPx())};
 var npa0=window.jcNotifAnggaran;window.jcNotifAnggaran=function(){return npa0().concat(window.jcNotifPx())};
 var ag0=V.anggaran;
-V.anggaran=function(x){var out=ag0(x);try{return out+kartuAngTm()+kartuLapPx()}catch(er){return out}};
+V.anggaran=function(x){var out=ag0(x);try{return out+kartuAngTm()+kartuStatusAng()+kartuLapPx()}catch(er){return out}};
 var tm=V.tambang;
 V.tambang=function(x){var out=tm(x);try{
  out=out.replace('<div class="card" style="margin-top:16px"><h3>🗺️ Proyek / lokasi','<div class="card" id="kartuProyek" style="margin-top:16px"><h3>🗺️ Proyek / lokasi').replace('<div class="card" style="margin-top:16px"><h3>⚗️ Batch hasil','<div class="card" id="kartuBatch" style="margin-top:16px"><h3>⚗️ Batch hasil').replace('<div class="card" style="margin-top:16px"><h3>🤝 Utang-piutang','<div class="card" id="kartuHutang" style="margin-top:16px"><h3>🤝 Utang-piutang');
