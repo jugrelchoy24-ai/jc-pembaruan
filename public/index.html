@@ -1712,9 +1712,10 @@ async function buatPPTX(d){
   s1.addText(k[0],{x:x+0.2,y:2.05,w:2.45,h:0.4,fontSize:13,color:MUTED,fontFace:"Calibri"});
   s1.addText(rp(k[1]),{x:x+0.2,y:2.65,w:2.45,h:0.8,fontSize:19,bold:true,color:k[1]<0?MERAH:INK,fontFace:"Georgia"});
  });
- panel(s1,4.1,2.7);
+ var kd=d.sek.filter(function(s){return s.t==="Kondisi keuangan"})[0];
+ if(kd){panel(s1,4.1,2.7);
  s1.addText("Kondisi keuangan",{x:0.9,y:4.25,w:6,h:0.4,fontSize:15,bold:true,color:INK,fontFace:"Georgia"});
- s1.addText(d.sek[0].rows.map(function(r){return{text:r[0]+": "+r[1]+" ("+r[2]+")",options:{bullet:true,color:warnaNilai(r[2]),bold:r[2]==="Perhatian",breakLine:true}}}),{x:0.9,y:4.7,w:11.6,h:1.95,fontSize:14,fontFace:"Calibri",valign:"top"});
+ s1.addText(kd.rows.map(function(r){return{text:r[0]+": "+r[1]+" ("+r[2]+")",options:{bullet:true,color:warnaNilai(r[2]),bold:r[2]==="Perhatian",breakLine:true}}}),{x:0.9,y:4.7,w:11.6,h:1.95,fontSize:14,fontFace:"Calibri",valign:"top"})}
  /* poin penting */
  var sp=P.addSlide({masterName:"JC"});judul(sp,"Poin penting","Hal-hal yang paling perlu Anda lihat dari laporan ini");
  panel(sp,1.75,5.05);
