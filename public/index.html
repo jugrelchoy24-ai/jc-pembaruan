@@ -441,7 +441,7 @@ function saringTx(){
 }
 function barisTx(l){
  if(!l.length)return '<tr><td colspan="5" style="text-align:center;padding:18px 8px" class="k">Tidak ada transaksi yang cocok.</td></tr>';
- return l.slice(0,300).map(function(x){return '<tr><td>'+esc(x.tgl)+'</td><td><span class="pill">'+esc(labelTx(x))+'</span></td><td>'+esc(x.cat||"")+'</td><td class="r '+(x.tipe==="in"?"pos":"neg")+'">'+(x.tipe==="in"?"+":"-")+rp(x.nom)+'</td><td class="r"><button class="x" aria-label="Hapus" data-del="tx:'+esc(x.id)+'">✕</button></td></tr>'}).join("");
+ return l.slice(0,300).map(function(x){return '<tr><td>'+esc(x.tgl)+'</td><td><span class="pill">'+esc(labelTx(x))+'</span></td><td>'+esc(x.cat||"")+(window.jcPilTx?window.jcPilTx(x.id):"")+'</td><td class="r '+(x.tipe==="in"?"pos":"neg")+'">'+(x.tipe==="in"?"+":"-")+rp(x.nom)+'</td><td class="r"><button class="x" aria-label="Hapus" data-del="tx:'+esc(x.id)+'">✕</button></td></tr>'}).join("");
 }
 function infoTx(l){
  var m=0,k=0;l.forEach(function(x){if(x.tipe==="in")m+=x.nom;else k+=x.nom});
@@ -1637,6 +1637,7 @@ var TOG=[
  {id:"peringatanAng",k:"t_ang",l:"🔔 Peringatan anggaran",n:function(c){return c.querySelectorAll(".row").length}},
  {id:"peringatanTm",k:"t_tm",l:"🔔 Notifikasi tambang",n:function(c){var h=c.querySelector("summary,h3");return /^(✅|ℹ️)/.test((h&&h.textContent||"").trim())?0:c.querySelectorAll(".row").length}},
  {id:"kartuProyek",k:"t_kp",l:"🗺️ Proyek / lokasi"},
+ {id:"statusPx",k:"t_sp",l:"⏳ Status pengolahan",n:function(){return window.jcStatusRugi?window.jcStatusRugi():0}},
  {id:"kartuBatch",k:"t_kb",l:"⚗️ Batch hasil & kadar"},
  {id:"kartuHutang",k:"t_kh",l:"🤝 Utang-piutang mitra",n:function(){return window.jcHutangTelat?window.jcHutangTelat():0}},
  {id:"lapProyek",k:"t_lpx",l:"📊 Laporan per proyek"},
@@ -2382,7 +2383,7 @@ V.tambang=function(h){
  '<div class="card"><form class="form" data-f="tmb"><label>Jenis<select name="tj"><option value="modal">Modal pengolahan</option><option value="hasil">Hasil pengolahan</option><option value="aset">Aset tambang</option><option value="rawat">Biaya perawatan (% dari hasil)</option></select></label><label>Tanggal<input name="tgl" type="date" required value="'+tgl(0)+'"></label><label>Nama / catatan<input name="cat" required maxlength="100" placeholder="Contoh: Beli karbon 12 kg, hasil bakar, tromol 2 unit"></label><label id="tmNomL">Nominal (Rp)<input name="nom" type="number" min="1" required placeholder="Total uang"></label><label id="tmPerL" hidden>Persen perawatan (%)<input name="persen" type="number" min="0.01" max="100" step="any" placeholder="Contoh: 5"></label><label id="tmDasL" hidden>Dihitung dari hasil<select name="dasar"><option value="bulan">Total hasil pada bulan tanggal ini</option><option value="semua">Total semua hasil</option>'+hasilOpsi(l)+'</select></label><p class="k" id="tmPrev" hidden style="margin:0"></p><button class="btn">Catat</button></form>'+
  '<p class="k" style="margin:10px 0 0">Setiap catatan otomatis masuk ke Transaksi Harian dan mengubah Saldo kas. Aset tambang tercatat sebagai Aset di Neraca, Dashboard, dan Laporan. Isi Nominal dengan total uangnya.</p>'+
  (pesan?'<p class="k neg" id="tmMsg" role="alert" style="margin:8px 0 0">'+esc(pesan)+'</p>':'')+(infoMig?'<p class="k pos" role="status" style="margin:8px 0 0"><b>'+esc(infoMig)+'</b></p>':'')+
- (l.length?'<div class="scroll"><table class="tbl"><tr><th>Tanggal</th><th>Jenis</th><th>Catatan</th><th class="r">Nominal</th><th></th></tr>'+l.map(function(x){return '<tr><td>'+esc(x.tgl)+'</td><td><span class="pill">'+esc(TJ[x.tj].n)+'</span></td><td>'+esc(x.cat||"")+'</td><td class="r '+(x.tipe==="in"?"pos":"neg")+'">'+(x.tipe==="in"?"+":"-")+rp(x.nom)+'</td><td class="r"><button class="x" aria-label="Hapus" data-del="tx:'+esc(x.id)+'">✕</button></td></tr>'}).join("")+'</table></div>':empty("Belum ada catatan tambang. Isi formulir di atas."))+'</div>'+
+ (l.length?'<div class="scroll"><table class="tbl"><tr><th>Tanggal</th><th>Jenis</th><th>Catatan</th><th class="r">Nominal</th><th></th></tr>'+l.map(function(x){return '<tr><td>'+esc(x.tgl)+'</td><td><span class="pill">'+esc(TJ[x.tj].n)+'</span></td><td>'+esc(x.cat||"")+(window.jcPilTx?window.jcPilTx(x.id):"")+'</td><td class="r '+(x.tipe==="in"?"pos":"neg")+'">'+(x.tipe==="in"?"+":"-")+rp(x.nom)+'</td><td class="r"><button class="x" aria-label="Hapus" data-del="tx:'+esc(x.id)+'">✕</button></td></tr>'}).join("")+'</table></div>':empty("Belum ada catatan tambang. Isi formulir di atas."))+'</div>'+
  kartuLama()+
  (lama.length?'<div class="card" style="margin-top:16px"><h3>Catatan lama (format sebelumnya)</h3><div class="scroll"><table class="tbl"><tr><th>Tanggal</th><th class="r">Penjualan</th><th class="r">Biaya</th><th class="r">Laba</th><th></th></tr>'+lama.map(function(x){var j=x.ton*x.harga;return '<tr><td>'+esc(x.tgl)+'</td><td class="r">'+rp(j)+'</td><td class="r">'+rp(x.biaya)+'</td><td class="r '+(j-x.biaya>=0?"pos":"neg")+'">'+rp(j-x.biaya)+'</td><td class="r"><button class="x" aria-label="Hapus" data-del="tam:'+esc(x.id)+'">✕</button></td></tr>'}).join("")+'</table></div></div>':'')+
  K3();
@@ -2481,6 +2482,7 @@ function kartuD(h){
  var ms=[bl(1),bl(2),bl(3)].map(bulan).filter(function(m){return m.o>0}),avg=ms.length?sum(ms,function(m){return m.o})/ms.length:0;
  if(avg>0&&h.saldo>=0){var bln=h.saldo/avg;add(bln<1?2:bln<3?1:0,"Dana darurat "+(Math.round(bln*10)/10)+" bulan","Saldo kas "+rp(h.saldo)+" dari rata-rata pengeluaran "+rp(Math.round(avg))+" per bulan. Idealnya 3 bulan atau lebih.",(Math.round(bln*10)/10)+" bln")}
  var lw=KAT.filter(function(k){var b=S.ang[k]||0;return b>0&&(h.kat[k]||0)>b&&k!=="Tabungan"&&k!=="Piutang"});
+ try{(window.jcNotifPx?window.jcNotifPx():[]).forEach(function(a){add(a.lvl,a.j,a.k,a.t)})}catch(e){}
  try{(window.jcNotifAngTm?window.jcNotifAngTm():[]).forEach(function(a){add(a.lvl,a.j,a.k,a.t)})}catch(e){}
  if(lw.length)add(2,lw.length+" anggaran terlewati",lw.join(", ")+". Buka Anggaran Bulanan untuk rinciannya.",lw.length+" pos");
  var aset=h.saldo+h.aset+h.asetTx+h.krip+h.emasNilai+h.tab+h.piu;
@@ -4374,6 +4376,7 @@ function jmlFilter(){var n=0;if(lp.q)n++;if(lp.dari||lp.sampai)n++;if(Object.key
 function hasilLap(){
  var t=dataPx(),r=ringkasPx(t),s="";
  if(!t.length)return '<p class="k" style="margin:0">Belum ada catatan tambang untuk pilihan ini.'+(jmlFilter()?' Coba longgarkan filter atau pencarian.':'')+'</p>';
+ if(window.jcStatusLine&&lp.px&&lp.px.indexOf("__")!==0)s+=window.jcStatusLine(lp.px);
  s+='<div class="lpg">'+
   '<div class="card"><div class="k">Modal pengolahan</div><div class="v">'+rpf(r.mo)+'</div></div><div class="card"><div class="k">Biaya + perawatan</div><div class="v">'+rpf(r.bi+r.ra)+'</div></div>'+
   '<div class="card"><div class="k">Hasil pengolahan</div><div class="v">'+rpf(r.ha)+'</div></div><div class="card"><div class="k">Laba / rugi</div><div class="v '+(r.laba>=0?"pos":"neg")+'">'+rpf(r.laba)+'</div></div>'+
@@ -4491,12 +4494,75 @@ document.addEventListener("change",function(ev){
 });
 var nt0=window.jcNotifTambang;window.jcNotifTambang=function(){return nt0().concat(window.jcNotifAngTm())};
 var na0=window.jcNotifAnggaran;window.jcNotifAnggaran=function(){return na0().concat(window.jcNotifAngTm())};
+/* ---------- Status pengolahan per proyek: mulai, jatuh tempo, Selesai / Berproses / Rugi ---------- */
+var gs={q:"",pil:{},tuj:""};
+function selisih(a,b){return Math.round((Date.parse(a)-Date.parse(b))/864e5)}
+function txPx(id){var e=E();return S.tx.filter(function(x){return x.usaha==="tambang"&&TJN[x.tj]&&e.px[x.id]===id})}
+function statusPx(p){
+ var t=txPx(p.id),r=ringkasPx(t),td=tgl(0),awal=p.mulai||(t.length?t.map(function(x){return x.tgl}).sort()[0]:""),biaya=r.biaya,s,cat;
+ var sisa=p.tempo?selisih(p.tempo,td):null;
+ if(p.tutup){s=r.laba>=0?"Selesai":"Rugi";cat=s==="Selesai"?"Ditandai selesai, laba "+rpf(r.laba)+".":"Ditandai selesai, rugi "+rpf(-r.laba)+"."}
+ else if(p.tempo&&sisa<0&&biaya>0){if(r.ha>=biaya){s="Selesai";cat="Lewat jatuh tempo, hasil sudah menutup biaya."}else{s="Rugi";cat="Lewat jatuh tempo "+(-sisa)+" hari, hasil "+rpf(r.ha)+" belum menutup biaya "+rpf(biaya)+"."}}
+ else{s="Berproses";cat=!t.length?"Belum ada catatan di proyek ini.":(p.tempo?(sisa>=0?"Sisa "+sisa+" hari sampai jatuh tempo.":"Lewat jatuh tempo, belum ada biaya tercatat."):"Belum diberi jatuh tempo.")}
+ return{s:s,cat:cat,r:r,awal:awal,sisa:sisa,n:t.length,hari:awal?Math.max(0,selisih(td,awal)):null};
+}
+function pilStatus(s){var c=s==="Selesai"?"pos":s==="Rugi"?"neg":"";return '<span class="pill '+c+'" style="font-weight:700">'+(s==="Selesai"?"✅ ":s==="Rugi"?"🔻 ":"⏳ ")+s+'</span>'}
+window.jcNotifPx=function(){
+ var a=[];E().proyek.forEach(function(p){var st=statusPx(p);
+  if(st.s==="Rugi"&&!p.tutup)a.push({lvl:2,j:"Proyek "+p.nama+" lewat jatuh tempo dan rugi",k:st.cat,t:"Rugi"});
+  else if(st.s==="Berproses"&&p.tempo&&st.sisa!=null&&st.sisa>=0&&st.sisa<=3)a.push({lvl:1,j:"Proyek "+p.nama+" segera jatuh tempo",k:"Jatuh tempo "+p.tempo+" ("+(st.sisa===0?"hari ini":st.sisa+" hari lagi")+"), status masih Berproses.",t:st.sisa+" hari"})});
+ return a};
+window.jcPilTx=function(id){try{var e=E(),pid=e.px[id];if(!pid)return"";var p=e.proyek.filter(function(x){return x.id===pid})[0];if(!p)return"";var st=statusPx(p);return '<br>'+pilStatus(st.s)+' <span class="k">'+h(p.nama)+(p.tempo?' · tempo '+h(p.tempo):'')+'</span>'}catch(er){return""}};
+window.jcStatusLine=function(pid){try{var p=E().proyek.filter(function(x){return x.id===pid})[0];if(!p)return"";var st=statusPx(p);return '<div class="k" style="margin:0 0 8px">Status: '+pilStatus(st.s)+' · '+h(st.cat)+(p.mulai||st.awal?' · mulai '+h(p.mulai||st.awal):'')+(p.tempo?' · jatuh tempo '+h(p.tempo):'')+'</div>'}catch(er){return""}};
+window.jcStatusRugi=function(){return E().proyek.filter(function(p){return statusPx(p).s==="Rugi"}).length};
+function daftarGrup(){
+ var e=E(),q=gs.q.toLowerCase(),l=S.tx.filter(function(x){return x.usaha==="tambang"&&TJN[x.tj]&&!e.px[x.id]&&(!q||(String(x.cat||"")+" "+TJN[x.tj]+" "+x.tgl).toLowerCase().indexOf(q)>=0)}).sort(function(a,b){return b.tgl.localeCompare(a.tgl)});
+ return l}
+function isiGrup(){
+ var l=daftarGrup(),sh=l.slice(0,40);
+ return (l.length?'<div class="k" style="margin:6px 0">Menampilkan '+sh.length+' dari '+l.length+' catatan yang belum masuk proyek.</div>':'<p class="k" style="margin:6px 0">Tidak ada catatan pengolahan yang belum dikelompokkan'+(gs.q?' untuk pencarian ini':'')+'.</p>')+
+  sh.map(function(x){return '<label class="row" style="display:flex;gap:8px;align-items:center;cursor:pointer"><input type="checkbox" data-gck="'+h(x.id)+'"'+(gs.pil[x.id]?' checked':'')+' style="width:auto;flex:none"><span class="l" style="min-width:0"><b>'+h(TJN[x.tj])+' · '+rpf(x.nom)+'</b><span>'+h(x.tgl)+(x.cat?' · '+h(String(x.cat).slice(0,50)):'')+'</span></span></label>'}).join("")}
+function kartuStatus(){
+ var e=E(),ps=e.proyek,td=tgl(0);
+ var blok=ps.map(function(p){var st=statusPx(p),r=st.r;
+  return '<div class="card" style="margin:8px 0;min-width:0"><div style="display:flex;justify-content:space-between;gap:8px;align-items:center;flex-wrap:wrap"><b>'+h(p.nama)+'</b>'+pilStatus(st.s)+'</div>'+
+   '<div class="k" style="margin:4px 0">'+h(st.cat)+'</div>'+
+   '<div style="display:flex;gap:8px;flex-wrap:wrap;margin:6px 0"><label style="flex:1;min-width:130px">Mulai<input type="date" value="'+h(p.mulai||"")+'" data-pxd="mulai:'+h(p.id)+'"></label><label style="flex:1;min-width:130px">Jatuh tempo<input type="date" value="'+h(p.tempo||"")+'" data-pxd="tempo:'+h(p.id)+'"></label></div>'+
+   (st.awal?'<div class="k">Mulai '+h(st.awal)+(p.mulai?'':' (otomatis dari catatan pertama)')+(st.hari!=null?' · berjalan '+st.hari+' hari':'')+' · '+st.n+' catatan</div>':'')+
+   '<div class="k">Modal '+rpf(r.mo)+' · biaya perawatan '+rpf(r.ra)+' · hasil '+rpf(r.ha)+' · <b class="'+(r.laba>=0?"pos":"neg")+'">'+(r.laba>=0?'laba':'rugi')+(st.s==="Berproses"?' sementara ':' ')+rpf(Math.abs(r.laba))+'</b></div>'+
+   '<div style="margin-top:8px"><button class="btn line sm" data-pxtutup="'+h(p.id)+'">'+(p.tutup?'↩️ Buka lagi (Berproses)':'✅ Tandai selesai')+'</button></div></div>'}).join("");
+ var opt=ps.map(function(p){return '<option value="'+h(p.id)+'"'+(gs.tuj===p.id?' selected':'')+'>'+h(p.nama)+'</option>'}).join("");
+ return '<div class="card" id="statusPx" style="margin-top:16px;min-width:0"><h3>⏳ Status pengolahan</h3><p class="k" style="margin:0 0 8px">Atur waktu mulai dan jatuh tempo tiap proyek. Status otomatis: <b>Berproses</b> selama belum lewat jatuh tempo; <b>Selesai</b> bila ditandai selesai atau hasil menutup biaya; <b>Rugi</b> bila hasil lebih kecil dari modal dan biaya. Hanya label proyek yang disimpan, catatan transaksi tidak diubah.</p>'+
+  (ps.length?blok:'<p class="k">Belum ada proyek. Tambahkan lewat kartu “🗺️ Proyek / lokasi”, lalu atur waktunya di sini.</p>')+
+  '<h3 style="margin-top:14px;font-size:15px">🗂️ Kelompokkan catatan lama</h3><p class="k" style="margin:0 0 6px">Cari berdasarkan keterangan atau jenis, centang catatan, lalu pilih proyek tujuannya.</p>'+
+  '<input type="search" data-gq placeholder="Cari keterangan, mis. tromol, BBM…" value="'+h(gs.q)+'" style="width:100%;box-sizing:border-box">'+
+  '<div id="gList">'+isiGrup()+'</div>'+
+  '<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px;align-items:end"><label style="flex:1;min-width:150px">Masukkan ke proyek<select data-gtuj><option value="">— pilih proyek —</option>'+opt+'</select></label><button class="btn line sm" data-gall="1">Centang semua yang tampil</button><button class="btn sm" data-gkirim="1">Masukkan yang dicentang</button></div><div class="k" id="gInfo" style="margin-top:6px"></div></div>';
+}
+document.addEventListener("input",function(ev){var t=ev.target;if(!t||!t.hasAttribute||!t.hasAttribute("data-gq"))return;gs.q=t.value;var el=document.getElementById("gList");if(el)el.innerHTML=isiGrup()});
+document.addEventListener("change",function(ev){var t=ev.target;if(!t||!t.dataset)return;
+ if(t.dataset.gck!==undefined){if(t.checked)gs.pil[t.dataset.gck]=1;else delete gs.pil[t.dataset.gck];return}
+ if(t.hasAttribute("data-gtuj")){gs.tuj=t.value;return}
+ if(t.dataset.pxd){var q=t.dataset.pxd.split(":"),k=q[0],id=q.slice(1).join(":"),p=E().proyek.filter(function(x){return x.id===id})[0];if(!p||(k!=="mulai"&&k!=="tempo"))return;
+  var v=/^\d{4}-\d{2}-\d{2}$/.test(t.value)?t.value:"";p[k]=v;save();draw()}
+});
+document.addEventListener("click",function(ev){var b=ev.target.closest&&ev.target.closest("[data-pxtutup],[data-gall],[data-gkirim]");if(!b)return;var e=E();
+ if(b.dataset.pxtutup){var p=e.proyek.filter(function(x){return x.id===b.dataset.pxtutup})[0];if(p){if(p.tutup)delete p.tutup;else p.tutup=tgl(0);save();draw()}return}
+ if(b.dataset.gall){daftarGrup().slice(0,40).forEach(function(x){gs.pil[x.id]=1});var el=document.getElementById("gList");if(el)el.innerHTML=isiGrup();return}
+ if(b.dataset.gkirim){var info=document.getElementById("gInfo"),tj=gs.tuj;
+  if(!tj||!e.proyek.some(function(x){return x.id===tj})){if(info)info.textContent="Pilih proyek tujuan dulu.";return}
+  var ids=Object.keys(gs.pil).filter(function(id){return S.tx.some(function(x){return x.id===id&&x.usaha==="tambang"})&&!e.px[id]});
+  if(!ids.length){if(info)info.textContent="Belum ada catatan yang dicentang.";return}
+  ids.forEach(function(id){e.px[id]=tj});gs.pil={};save();draw()}
+});
+var np0=window.jcNotifTambang;window.jcNotifTambang=function(){return np0().concat(window.jcNotifPx())};
+var npa0=window.jcNotifAnggaran;window.jcNotifAnggaran=function(){return npa0().concat(window.jcNotifPx())};
 var ag0=V.anggaran;
 V.anggaran=function(x){var out=ag0(x);try{return out+kartuAngTm()+kartuLapPx()}catch(er){return out}};
 var tm=V.tambang;
 V.tambang=function(x){var out=tm(x);try{
  out=out.replace('<div class="card" style="margin-top:16px"><h3>🗺️ Proyek / lokasi','<div class="card" id="kartuProyek" style="margin-top:16px"><h3>🗺️ Proyek / lokasi').replace('<div class="card" style="margin-top:16px"><h3>⚗️ Batch hasil','<div class="card" id="kartuBatch" style="margin-top:16px"><h3>⚗️ Batch hasil').replace('<div class="card" style="margin-top:16px"><h3>🤝 Utang-piutang','<div class="card" id="kartuHutang" style="margin-top:16px"><h3>🤝 Utang-piutang');
- return out+kartuLapPx()+kartuInspeksi()}catch(er){return out}};
+ return out+kartuStatus()+kartuLapPx()+kartuInspeksi()}catch(er){return out}};
 draw();
 })();
 </script>
