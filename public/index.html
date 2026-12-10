@@ -760,7 +760,7 @@ function diag(){
 function kartuCadangan(){
  var t=S.cadangan?new Date(S.cadangan).toLocaleString("id-ID"):"belum pernah";
  var inti=col?"Data Anda tersinkron otomatis antar perangkat lewat akun Claude Anda dan hanya terlihat oleh Anda.":"Catatan tersimpan di perangkat ini. Untuk memakai di perangkat lain, aktifkan Sinkron antar perangkat di Pengaturan atau unduh cadangan.";
- return '<div class="card" style="margin-top:16px"><h3>☁️ Sinkron dan cadangan</h3><p class="k" style="margin:0 0 8px">'+inti+' Untuk cadangan ke Google Drive, unduh file di bawah lalu unggah ke Drive Anda.</p><p class="k" style="margin:0 0 12px">Terakhir dicadangkan: <b>'+esc(t)+'</b></p>'+diag()+'<div class="bgrp c"><button class="btn sm" data-bk="json">Unduh cadangan (.json)</button><button class="btn line sm" data-bk="csv">Unduh transaksi (.csv)</button><label class="btn line sm pilihfile" style="position:relative;overflow:hidden;cursor:pointer">Pulihkan dari file<input id="bkfile" type="file" accept=".json,application/json,text/plain" style="position:absolute;top:0;left:0;width:100%;height:100%;opacity:0;cursor:pointer;padding:0;border:0;margin:0"></label><button class="btn line sm" data-bk="demo">Hapus data contoh</button></div></div>';
+ return '<div class="card" style="margin-top:16px"><h3>☁️ Sinkron dan cadangan</h3><p class="k" style="margin:0 0 8px">'+inti+' Untuk cadangan ke Google Drive, tekan tombol 📤 lalu pilih Drive dan folder Anda. Berkas .json dan .csv tidak terenkripsi; untuk yang terenkripsi pakai Kesehatan data di Dashboard atau cadangan server.</p><p class="k" style="margin:0 0 12px">Terakhir dicadangkan: <b>'+esc(t)+'</b></p>'+diag()+'<div class="bgrp c"><button class="btn sm" data-bk="json">Unduh cadangan (.json)</button><button class="btn line sm" data-bk="csv">Unduh transaksi (.csv)</button><button class="btn line sm" data-bk="drv-json">📤 Cadangan ke Drive</button><button class="btn line sm" data-bk="drv-csv">📤 Transaksi ke Drive</button><label class="btn line sm pilihfile" style="position:relative;overflow:hidden;cursor:pointer">Pulihkan dari file<input id="bkfile" type="file" accept=".json,application/json,text/plain" style="position:absolute;top:0;left:0;width:100%;height:100%;opacity:0;cursor:pointer;padding:0;border:0;margin:0"></label><button class="btn line sm" data-bk="demo">Hapus data contoh</button></div></div>';
 }
 
 /* ---------- aksi ---------- */
@@ -794,6 +794,17 @@ function gabung(){
  try{localStorage.removeItem("jc_fin_lama")}catch(e){}
  save();draw();info("Catatan perangkat ini sudah digabung ke akun.");
 }
+function bagikanFile(nama,teks,cadang){
+ var f=null;try{f=new File([teks],nama+".txt",{type:"text/plain"})}catch(e){}
+ function unduhBiasa(){return cadang().then(function(){return "unduh"})}
+ if(!f||!navigator.share||!navigator.canShare)return unduhBiasa();
+ try{if(!navigator.canShare({files:[f]}))return unduhBiasa()}catch(e){return unduhBiasa()}
+ return navigator.share({files:[f],title:nama}).then(function(){return "ok"},function(e){
+  if(e&&e.name==="AbortError")return "batal";
+  return unduhBiasa();
+ });
+}
+window.jcBagikan=bagikanFile;
 function gagalUnduh(e){info(e&&e.code==="declined"?"Unduhan dibatalkan.":"Gagal mengunduh file.")}
 
 document.addEventListener("click",function(e){
@@ -810,6 +821,18 @@ document.addEventListener("click",function(e){
  if(k==="json"){
   var isi=JSON.stringify({app:"jc-finansial",versi:1,dibuat:new Date().toISOString(),data:S},null,1);
   unduh("jc-finansial-cadangan-"+tgl(0)+".json",isi,"application/json").then(function(){S.cadangan=Date.now();save();draw();info("Cadangan terunduh. Unggah ke Google Drive Anda.")}).catch(gagalUnduh);
+ }else if(k==="drv-json"){
+  var isi2=JSON.stringify({app:"jc-finansial",versi:1,dibuat:new Date().toISOString(),data:S},null,1);
+  bagikanFile("jc-finansial-cadangan-"+tgl(0)+".json",isi2,function(){return unduh("jc-finansial-cadangan-"+tgl(0)+".json",isi2,"application/json")}).then(function(r){
+   if(r==="ok"){S.cadangan=Date.now();save();draw();info("✓ Cadangan dibagikan. Berkas berakhiran .txt itu normal.")}
+   else if(r==="batal")info("Dibatalkan.");
+   else{S.cadangan=Date.now();save();draw();info("Berbagi tidak tersedia, cadangan diunduh. Unggah ke Drive.")}
+  }).catch(gagalUnduh);
+ }else if(k==="drv-csv"){
+  var isi3=csv();
+  bagikanFile("jc-finansial-transaksi-"+tgl(0)+".csv",isi3,function(){return unduh("jc-finansial-transaksi-"+tgl(0)+".csv",isi3,"text/csv")}).then(function(r){
+   info(r==="ok"?"✓ Transaksi dibagikan.":r==="batal"?"Dibatalkan.":"Berbagi tidak tersedia, transaksi diunduh.")
+  }).catch(gagalUnduh);
  }else if(k==="csv"){
   unduh("jc-finansial-transaksi-"+tgl(0)+".csv",csv(),"text/csv").then(function(){info("Transaksi terunduh.")}).catch(gagalUnduh);
  }else if(k==="demo"){
@@ -1325,7 +1348,7 @@ function isi(){
  else if(daftar===false)h+='<p class="k neg" style="margin:0">Worker sinkron Anda belum diperbarui untuk fitur cadangan. Perbarui kodenya di Cloudflare (lihat panduan).</p>';
  else if(!daftar.length)h+='<p class="k" style="margin:0">Belum ada cadangan di server.</p>';
  else h+='<p class="k" style="margin:0 0 6px"><b>Riwayat cadangan ('+daftar.length+')</b></p><div class="listtx srvlist" tabindex="0" role="region" aria-label="Riwayat cadangan di server">'+daftar.map(function(x){
-  return '<div class="srvrow"><div><b>'+esc(wkt(x.t))+'</b> <span class="pill">'+esc(LABEL[x.kind]||x.kind)+'</span></div><div class="k" style="margin:2px 0 6px">'+esc(x.note||"")+' · '+kb(x.size)+'</div><div class="bgrp" style="gap:6px"><button class="btn line sm" type="button" data-srv="unduh:'+esc(x.id)+'">Unduh cadangan</button>'+(x.csv?'<button class="btn line sm" type="button" data-srv="csv:'+esc(x.id)+'">Unduh transaksi (.csv)</button>':'')+'<button class="x" type="button" aria-label="Hapus cadangan server" data-srv="hapus:'+esc(x.id)+'">✕</button></div></div>'}).join("")+'</div><p class="k" style="margin:8px 0 0;font-size:.78rem">Server menyimpan 10 cadangan manual dan 40 cadangan otomatis terakhir. Memulihkan: unduh cadangan, lalu Pengaturan, Enkripsi data, Pulihkan dari file, dengan kata sandi saat cadangan dibuat.</p>';
+  return '<div class="srvrow"><div><b>'+esc(wkt(x.t))+'</b> <span class="pill">'+esc(LABEL[x.kind]||x.kind)+'</span></div><div class="k" style="margin:2px 0 6px">'+esc(x.note||"")+' · '+kb(x.size)+'</div><div class="bgrp" style="gap:6px"><button class="btn line sm" type="button" data-srv="unduh:'+esc(x.id)+'">Unduh cadangan</button><button class="btn line sm" type="button" data-srv="drvu:'+esc(x.id)+'">📤 Ke Drive</button>'+(x.csv?'<button class="btn line sm" type="button" data-srv="csv:'+esc(x.id)+'">Unduh transaksi (.csv)</button><button class="btn line sm" type="button" data-srv="drvc:'+esc(x.id)+'">📤 CSV ke Drive</button>':'')+'<button class="x" type="button" aria-label="Hapus cadangan server" data-srv="hapus:'+esc(x.id)+'">✕</button></div></div>'}).join("")+'</div><p class="k" style="margin:8px 0 0;font-size:.78rem">Server menyimpan 10 cadangan manual dan 40 cadangan otomatis terakhir. Memulihkan: unduh cadangan, lalu Pengaturan, Enkripsi data, Pulihkan dari file, dengan kata sandi saat cadangan dibuat.</p>';
  return h;
 }
 function segar(){var e=document.getElementById("srvBk");if(e)e.innerHTML=isi()}
@@ -1397,6 +1420,19 @@ document.addEventListener("click",function(e){
  if(a==="simpan")kirim("manual",catatan("manual"),false);
  else if(a==="muat"){daftar=null;pesan="";segar();muat()}
  else if(a.indexOf("unduh:")===0)ambil(a.slice(6),function(d){if(!d.blob){pesan="Cadangan kosong.";segar();return}simpanFile("jc-finansial-server-"+String(d.t||"").slice(0,10)+".json",d.blob,"application/json");pesan="Cadangan server terunduh.";segar()});
+ else if(a.indexOf("drvu:")===0)ambil(a.slice(5),function(d){
+  if(!d.blob){pesan="Cadangan kosong.";segar();return}
+  var nm="jc-finansial-server-"+String(d.t||"").slice(0,10)+".json";
+  pesan="Membuka menu berbagi…";segar();
+  window.jcBagikan(nm,d.blob,function(){simpanFile(nm,d.blob,"application/json");return Promise.resolve()}).then(function(r){
+   pesan=r==="ok"?"✓ Cadangan server dibagikan (terenkripsi). Berkas .txt itu normal.":r==="batal"?"Dibatalkan.":"Berbagi tidak tersedia, cadangan diunduh.";segar()}).catch(function(){pesan="Gagal membagikan.";segar()})});
+ else if(a.indexOf("drvc:")===0)ambil(a.slice(5),function(d){
+  if(!d.csv){pesan="Cadangan ini tidak memuat CSV.";segar();return}
+  JCENC.bukaTeks(JSON.parse(d.csv)).then(function(t){
+   var nm="jc-finansial-transaksi-server-"+String(d.t||"").slice(0,10)+".csv";
+   return window.jcBagikan(nm,t,function(){simpanFile(nm,t,"text/csv");return Promise.resolve()}).then(function(r){
+    pesan=r==="ok"?"✓ Transaksi (CSV) dibagikan.":r==="batal"?"Dibatalkan.":"Berbagi tidak tersedia, CSV diunduh.";segar()})})
+   .catch(function(){pesan="CSV ini dibuat dengan kata sandi lama. Buka lewat Unduh cadangan lalu Pulihkan dari file.";segar()})});
  else if(a.indexOf("csv:")===0)ambil(a.slice(4),function(d){
   if(!d.csv){pesan="Cadangan ini tidak memuat CSV.";segar();return}
   JCENC.bukaTeks(JSON.parse(d.csv)).then(function(t){simpanFile("jc-finansial-transaksi-server-"+String(d.t||"").slice(0,10)+".csv",t,"text/csv");pesan="Transaksi (CSV) terunduh.";segar()})
