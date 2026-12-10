@@ -300,6 +300,11 @@ window.JCENC={
   }
   return pw?buka(blob,pw).then(pakai):Promise.reject(new Error("butuh sandi"))
  },
+ periksa:function(teks,pw){
+  var blob;try{blob=JSON.parse(teks)}catch(e){return Promise.reject(new Error("format"))}
+  if(!blob||!blob.ct||!blob.iv||!blob.s)return Promise.reject(new Error("format"));
+  return buka(blob,pw).then(function(r){return r.data||{}})
+ },
  pulihkan:function(teks,pw){
   var blob;try{blob=JSON.parse(teks)}catch(e){return Promise.reject(new Error("format"))}
   if(!blob||!blob.ct||!blob.iv||!blob.s)return Promise.reject(new Error("format"));
@@ -3686,6 +3691,7 @@ function tglId(t){try{return new Date(t).toLocaleDateString("id-ID",{day:"numeri
 function hari(t){return Math.floor((Date.now()-new Date(t).getTime())/86400000)}
 function syncCfg(){try{return JSON.parse(localStorage.getItem("jc_sync")||"null")||{}}catch(e){return{}}}
 function enkAktif(){try{return !!(window.JCENC&&JCENC.aktif&&JCENC.aktif())}catch(e){return false}}
+function batasCad(){var n=+E().cadHari;return n>0?n:7}
 function terakhir(){var e=E(),c=syncCfg(),a=[];if(e.cadFile)a.push({t:e.cadFile,s:"file"});if(c.pushed&&c.url)a.push({t:c.pushed,s:"server"});a.sort(function(x,y){return new Date(y.t)-new Date(x.t)});return a[0]||null}
 function onHash(h){return (location.hash||"#menu")===h}
 /* ---------- Kesehatan data ---------- */
@@ -3694,12 +3700,14 @@ function kartuSehat(){
  var e=E(),c=syncCfg(),last=terakhir(),enc=enkAktif(),usia=last?hari(last.t):null,sy=!!(c.url&&c.token);
  var cad=last?((usia<=0?"Hari ini":usia+" hari lalu")+" ("+(last.s==="file"?"file":"server")+")"):"Belum ada";
  return '<div class="card" id="sehatKartu" style="margin-bottom:16px"><h3>🛡️ Kesehatan data</h3>'+
-  baris("Cadangan terakhir",esc(cad),last&&usia<=7?"pos":"neg")+
+  baris("Cadangan terakhir",esc(cad),last&&usia<=batasCad()?"pos":"neg")+
+  baris("Uji cadangan terakhir",e.ujiCad?esc(tglId(e.ujiCad)):"Belum pernah")+
   baris("Cadangan file (.jcx)",e.cadFile?esc(tglId(e.cadFile)):"Belum pernah")+
   baris("Sinkron server",sy?(c.dirty?"Menunggu kirim":(c.pushed?"Tersinkron "+esc(tglId(c.pushed)):"Belum pernah")):"Belum diatur",sy&&!c.dirty&&c.pushed?"pos":"")+
   baris("Enkripsi",enc?"Aktif":"Mati",enc?"pos":"neg")+
   baris("Jumlah transaksi",String((S.tx||[]).length))+
-  '<div class="bgrp" style="margin-top:10px"><button class="btn sm" type="button" data-enc="cad">⬇ Unduh cadangan</button>'+(enc?'<button class="btn line sm" type="button" data-drv="1">📤 Bagikan ke Drive</button>':'')+(sy&&enc?'<button class="btn line sm" type="button" data-sync="kirim">☁ Kirim ke server</button>':'')+'</div><p class="k" id="sehatMsg" role="status" style="margin:8px 0 0">'+(usia!=null&&usia>7?'Sudah lebih dari 7 hari. Disarankan mengunduh cadangan.':'')+'</p></div>'
+  '<div class="bgrp" style="margin-top:10px"><button class="btn sm" type="button" data-enc="cad">⬇ Unduh cadangan</button>'+(enc?'<button class="btn line sm" type="button" data-drv="1">📤 Bagikan ke Drive</button>':'')+(sy&&enc?'<button class="btn line sm" type="button" data-sync="kirim">☁ Kirim ke server</button>':'')+'</div><p class="k" id="sehatMsg" role="status" style="margin:8px 0 0">'+(usia!=null&&usia>batasCad()?'Sudah lebih dari '+batasCad()+' hari. Disarankan mengunduh cadangan.':'')+'</p>'+
+  '<div style="margin-top:10px;display:flex;gap:8px;align-items:center;flex-wrap:wrap"><button class="btn line sm" type="button" data-uji="buka">🔍 Uji cadangan</button><label class="k" style="margin:0">Ingatkan tiap <select data-cadhari="1" style="font:inherit;padding:2px 4px">'+[3,7,14,30].map(function(n){return '<option value="'+n+'"'+(n===batasCad()?' selected':'')+'>'+n+' hari</option>'}).join("")+'</select></label></div><div id="ujiPanel" hidden style="margin-top:10px;padding:10px;border:1px dashed var(--line);border-radius:10px"><p class="k" style="margin:0 0 8px">Pilih file cadangan (.jcx, .jcx.txt, atau .json). Aplikasi hanya memeriksa isinya, <b>data Anda tidak diubah</b>.</p><label class="btn line sm" style="cursor:pointer;display:inline-block">Pilih file<input id="ujiFile" type="file" accept=".jcx,.json,.txt,text/plain,application/json" style="position:absolute;opacity:0;width:1px;height:1px"></label> <span id="ujiNama" class="k"></span><div style="margin-top:8px"><input id="ujiPw" type="password" placeholder="Kata sandi enkripsi (untuk .jcx)" autocomplete="off" style="width:100%;max-width:300px;font:inherit;padding:8px;border-radius:8px;border:1px solid var(--line)"></div><div style="margin-top:8px"><button class="btn sm" type="button" data-uji="go">Periksa</button></div><p id="ujiHasil" class="k" role="status" style="margin:8px 0 0"></p></div></div>'
 }
 var dash1=V.dashboard;
 V.dashboard=function(h){return ins(dash1(h),kartuSehat())};
@@ -3717,6 +3725,49 @@ document.addEventListener("click",function(ev){
   if(er&&er.name==="AbortError"){setSehat("Dibatalkan. Cadangan belum dikirim.",true)}
   else unduh("Menu bagikan tidak bisa dibuka, jadi berkas diunduh. Pindahkan ke Drive lewat aplikasi File atau Drive.")
  })
+});
+document.addEventListener("change",function(ev){
+ var t=ev.target;
+ if(t&&t.dataset&&t.dataset.cadhari){E().cadHari=+t.value;save();draw();return}
+ if(t&&t.id==="ujiFile"){var n=document.getElementById("ujiNama");if(n)n.textContent=t.files&&t.files[0]?t.files[0].name:""}
+});
+function ringkasUji(d){
+ var tx=(d.tx||[]).length,cur=(S.tx||[]).length,tg=(d.tx||[]).map(function(x){return x.tgl}).sort().pop()||"-";
+ var h='Isi cadangan: <b>'+tx+'</b> transaksi (sekarang di aplikasi: '+cur+'), transaksi terakhir '+esc(tg)+', '+(d.neraca||[]).length+' catatan neraca, '+(d.kripto||[]).length+' kripto, '+(d.tam||[]).length+' tabungan/piutang.';
+ if(tx<cur)h+=' <b>Perhatian:</b> cadangan ini lebih lama, '+(cur-tx)+' transaksi di aplikasi belum ada di dalamnya.';
+ else if(tx>cur)h+=' Cadangan ini memuat '+(tx-cur)+' transaksi lebih banyak dari aplikasi sekarang.';
+ else h+=' Jumlahnya sama dengan aplikasi sekarang.';
+ return h;
+}
+function ujiSelesai(d){
+ var el=document.getElementById("ujiHasil");if(!el)return;
+ el.className="k pos";el.innerHTML='✓ Cadangan valid dan bisa dipulihkan. '+ringkasUji(d);
+ E().ujiCad=iso();save();
+}
+function ujiGagal(m){var el=document.getElementById("ujiHasil");if(el){el.className="k neg";el.textContent=m}}
+document.addEventListener("click",function(ev){
+ var u=ev.target.closest&&ev.target.closest("[data-uji]");if(!u)return;
+ if(u.dataset.uji==="buka"){var p=document.getElementById("ujiPanel");if(p)p.hidden=!p.hidden;return}
+ var f=document.getElementById("ujiFile"),file=f&&f.files&&f.files[0];
+ if(!file){ujiGagal("Pilih file cadangan dulu.");return}
+ var el=document.getElementById("ujiHasil");if(el){el.className="k";el.textContent="Memeriksa…"}
+ var fr=new FileReader();
+ fr.onerror=function(){ujiGagal("File tidak bisa dibaca.")};
+ fr.onload=function(){
+  var teks=String(fr.result||"").replace(/^\uFEFF/,""),j=null;try{j=JSON.parse(teks)}catch(e){}
+  if(!j){ujiGagal("Isi file bukan cadangan J^C (format tidak dikenali).");return}
+  if(j.app==="jc-finansial"&&j.data){ujiSelesai(j.data);return}
+  if(!(j.ct&&j.iv&&j.s)){ujiGagal("Isi file bukan cadangan J^C (format tidak dikenali).");return}
+  var pw=(document.getElementById("ujiPw")||{}).value;
+  if(!pw){ujiGagal("Masukkan kata sandi enkripsi untuk file ini.");return}
+  if(!(window.JCENC&&JCENC.periksa)){ujiGagal("Pemeriksaan tidak tersedia di perangkat ini.");return}
+  JCENC.periksa(teks,pw).then(function(m){
+   var d=null;try{d=JSON.parse(m.jc_fin)}catch(e){}
+   if(!d||typeof d!=="object"){ujiGagal("Kata sandi benar, tetapi isi cadangan tidak berisi data transaksi.");return}
+   ujiSelesai(d);
+  }).catch(function(){ujiGagal("Kata sandi salah, atau file rusak.")});
+ };
+ fr.readAsText(file);
 });
 function setSehat(t,bad){var m=document.getElementById("sehatMsg");if(m){m.textContent=t;m.className="k "+(bad?"neg":"pos")}}
 document.addEventListener("click",function(ev){
@@ -3738,9 +3789,9 @@ document.addEventListener("click",function(ev){
 function bannerCad(){
  var v=document.getElementById("v");if(!v||document.getElementById("cadBar")||!onHash("#dashboard"))return;
  var e=E(),last=terakhir();if(!(S.tx||[]).length||e.ack.cad===tgl(0))return;
- var usia=last?hari(last.t):999;if(usia<=7)return;
+ var usia=last?hari(last.t):999;if(usia<=batasCad())return;
  var t=v.querySelector(".top");if(!t)return;
- t.insertAdjacentHTML("afterend",'<div class="alarmbar" id="cadBar" role="alert"><div style="display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap"><span>🛡️ <b>Pengingat cadangan</b>: '+(last?"cadangan terakhir "+usia+" hari lalu.":"belum ada cadangan.")+'</span><span style="display:flex;gap:8px"><button class="btn sm" type="button" data-enc="cad">⬇ Unduh</button><button class="btn line sm" type="button" data-cadack="1">Tutup hari ini</button></span></div></div>')
+ t.insertAdjacentHTML("afterend",'<div class="alarmbar" id="cadBar" role="alert"><div style="display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap"><span>🛡️ <b>Pengingat cadangan</b>: '+(last?"cadangan terakhir "+usia+" hari lalu.":"belum ada cadangan.")+'</span><span style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn sm" type="button" data-enc="cad">⬇ Unduh</button>'+(enkAktif()?'<button class="btn sm" type="button" data-drv="1">📤 Ke Drive</button>':'')+'<button class="btn line sm" type="button" data-cadack="1">Tutup hari ini</button></span></div></div>')
 }
 /* ---------- Transaksi berulang ---------- */
 var uOpen=false,uMsg="";
