@@ -1124,8 +1124,9 @@ function kartuPeringatan(){
   if(st[k]==="lewat")over.push({k:k,b:b,u:u});else if(st[k]==="hampir")near.push({k:k,b:b,u:u});
  });
  var ex=[];try{ex=window.jcNotifAnggaran?window.jcNotifAnggaran():[]}catch(e){ex=[]}
- var warna=over.length?"var(--red)":(near.length||ex.length)?"var(--gold)":"var(--pos)";
- var c='<div class="card" id="peringatanAng" style="margin-bottom:16px;border-top-color:'+warna+'"><h3>'+(over.length?"⚠️ Anggaran terlewati":near.length?"🔔 Hampir mencapai batas":ex.length?"🔔 Ada yang perlu dicek":"✅ Anggaran aman")+'</h3>';
+ var exr=ex.some(function(x){return x.lvl>=2});
+ var warna=(over.length||exr)?"var(--red)":(near.length||ex.length)?"var(--gold)":"var(--pos)";
+ var c='<div class="card" id="peringatanAng" style="margin-bottom:16px;border-top-color:'+warna+'"><h3>'+((over.length||exr)?"⚠️ Anggaran terlewati":near.length?"🔔 Hampir mencapai batas":ex.length?"🔔 Ada yang perlu dicek":"✅ Anggaran aman")+'</h3>';
  if(!over.length&&!near.length&&!ex.length)c+='<p class="k" style="margin:0">Semua pos masih di bawah 80% dari batas bulan ini.</p>';
  over.forEach(function(x){
   c+='<div class="row"><div class="l"><b>'+esc(x.k)+'</b><span class="neg"><b>Lewat '+rp(x.u-x.b)+'</b></span></div><div class="k">Terpakai '+rp(x.u)+' dari batas '+rp(x.b)+' ('+Math.round(x.u/x.b*100)+'%)</div></div>';
@@ -1133,7 +1134,7 @@ function kartuPeringatan(){
  near.forEach(function(x){
   c+='<div class="row"><div class="l"><b>'+esc(x.k)+'</b><span style="color:var(--em)"><b>'+Math.round(x.u/x.b*100)+'% terpakai</b></span></div><div class="k">Sisa '+rp(x.b-x.u)+' dari batas '+rp(x.b)+'</div></div>';
  });
- ex.forEach(function(x){c+='<div class="row"><div class="l"><b>'+esc(x.j)+'</b><span style="color:var(--em)"><b>'+esc(x.t)+'</b></span></div><div class="k">'+esc(x.k)+'</div></div>'});
+ ex.forEach(function(x){c+='<div class="row"><div class="l"><b>'+esc(x.j)+'</b><span'+(x.lvl>=2?' class="neg"':' style="color:var(--em)"')+'><b>'+esc(x.t)+'</b></span></div><div class="k">'+esc(x.k)+'</div></div>'});
  return c+'</div>';
 }
 
@@ -2480,6 +2481,7 @@ function kartuD(h){
  var ms=[bl(1),bl(2),bl(3)].map(bulan).filter(function(m){return m.o>0}),avg=ms.length?sum(ms,function(m){return m.o})/ms.length:0;
  if(avg>0&&h.saldo>=0){var bln=h.saldo/avg;add(bln<1?2:bln<3?1:0,"Dana darurat "+(Math.round(bln*10)/10)+" bulan","Saldo kas "+rp(h.saldo)+" dari rata-rata pengeluaran "+rp(Math.round(avg))+" per bulan. Idealnya 3 bulan atau lebih.",(Math.round(bln*10)/10)+" bln")}
  var lw=KAT.filter(function(k){var b=S.ang[k]||0;return b>0&&(h.kat[k]||0)>b&&k!=="Tabungan"&&k!=="Piutang"});
+ try{(window.jcNotifAngTm?window.jcNotifAngTm():[]).forEach(function(a){add(a.lvl,a.j,a.k,a.t)})}catch(e){}
  if(lw.length)add(2,lw.length+" anggaran terlewati",lw.join(", ")+". Buka Anggaran Bulanan untuk rinciannya.",lw.length+" pos");
  var aset=h.saldo+h.aset+h.asetTx+h.krip+h.emasNilai+h.tab+h.piu;
  if(h.utang>0){var r=pct(h.utang,aset);add(r>50?2:r>30?1:0,"Utang "+rp(h.utang),"Setara "+r+"% dari total harta "+rp(aset)+".",r+"%")}
@@ -4456,8 +4458,41 @@ window.jcNotifAnggaran=function(){var a=[],e=E();
  e.proyek.forEach(function(p){var t=S.tx.filter(function(x){return x.usaha==="tambang"&&TJN[x.tj]&&e.px[x.id]===p.id}),r=ringkasPx(t);
   if(r.ha>0&&r.laba<0)a.push({lvl:1,j:"Proyek "+p.nama+" masih rugi",k:"Hasil "+rpf(r.ha)+" lebih kecil dari modal dan biaya "+rpf(r.biaya)+".",t:"Rugi "+rpf(-r.laba)})});
  return a};
+/* ---------- Anggaran usaha tambang (halaman Anggaran Bulanan) ---------- */
+var POSTM=[["modal","Modal pengolahan"],["rawat","Biaya perawatan"],["aset","Aset tambang"]];
+function angTmGet(){var a=E().angTm;return a&&typeof a==="object"?a:{}}
+function statusTm(){
+ var b=angTmGet(),m=tgl(0).slice(0,7),t=S.tx.filter(function(x){return x.usaha==="tambang"&&TJN[x.tj]&&x.tgl.slice(0,7)===m});
+ return POSTM.map(function(q){var bt=Math.max(0,+b[q[0]]||0),u=t.filter(function(x){return x.tj===q[0]}).reduce(function(s,x){return s+x.nom},0);return{k:q[0],nama:q[1],b:bt,u:u,p:bt?u/bt*100:(u?100:0)}});
+}
+window.jcNotifAngTm=function(){
+ var a=[];
+ statusTm().forEach(function(x){
+  if(x.b<=0)return;
+  if(x.u>x.b)a.push({lvl:2,j:"Anggaran tambang: "+x.nama+" terlewati",k:"Terpakai "+rpf(x.u)+" dari batas "+rpf(x.b)+" bulan ini.",t:"Lewat "+rpf(x.u-x.b)});
+  else if(x.p>=80)a.push({lvl:1,j:"Anggaran tambang: "+x.nama+" "+Math.round(x.p)+"% terpakai",k:"Sisa "+rpf(x.b-x.u)+" dari batas "+rpf(x.b)+".",t:Math.round(x.p)+"%"});
+ });
+ return a;
+};
+function kartuAngTm(){
+ var st=statusTm(),tb=st.reduce(function(s,x){return s+x.b},0),tu=st.reduce(function(s,x){return s+(x.b>0?x.u:0)},0),tuAll=st.reduce(function(s,x){return s+x.u},0);
+ var m=tgl(0).slice(0,7),t=S.tx.filter(function(x){return x.usaha==="tambang"&&TJN[x.tj]&&x.tgl.slice(0,7)===m}),r=ringkasPx(t);
+ return '<div class="card" id="angTambang" style="margin-top:16px;min-width:0"><h3>⛏️ Anggaran usaha tambang</h3><p class="k" style="margin:0 0 10px">Batas pengeluaran Usaha Tambang bulan ini ('+h(namaBulan(m))+'). Terpakai dihitung dari catatan di halaman Usaha Tambang. Isi 0 bila tidak dibatasi.</p>'+
+  st.map(function(x){var p=x.p;return '<div class="row"><div class="l"><b>'+h(x.nama)+'</b><span>'+rpf(x.u)+' dari <input type="number" min="0" value="'+x.b+'" data-angtm="'+x.k+'" aria-label="Batas '+h(x.nama)+'" style="width:130px;padding:4px 8px;display:inline-block"></span></div><div class="bar"><i class="'+(p>100?"o":p>80?"w":"")+'" style="width:'+Math.min(p,100)+'%"></i></div>'+(x.b>0&&x.u>x.b?'<span class="neg k">Melebihi anggaran '+rpf(x.u-x.b)+'</span>':'')+'</div>'}).join("")+
+  '<div class="k" style="margin-top:8px">Total batas '+rpf(tb)+' · terpakai (pos berbatas) '+rpf(tu)+' · <b class="'+(tb-tu>=0?"pos":"neg")+'">sisa '+rpf(tb-tu)+'</b></div>'+
+  '<div class="k" style="margin-top:4px">Bulan ini: pengeluaran tambang '+rpf(tuAll)+', hasil pengolahan '+rpf(r.ha)+', <b class="'+(r.laba>=0?"pos":"neg")+'">laba '+rpf(r.laba)+'</b>.</div>'+
+  '<a href="#tambang" style="color:var(--em);font-weight:700;display:inline-block;margin-top:8px">Catat di Usaha Tambang</a></div>';
+}
+document.addEventListener("change",function(ev){
+ var t=ev.target;if(!t||!t.dataset||!t.dataset.angtm)return;
+ var k=t.dataset.angtm;if(!POSTM.some(function(q){return q[0]===k}))return;
+ var e=E();e.angTm=e.angTm&&typeof e.angTm==="object"?e.angTm:{};
+ e.angTm[k]=Math.min(1e12,Math.max(0,Math.round(+t.value||0)));save();draw();
+});
+var nt0=window.jcNotifTambang;window.jcNotifTambang=function(){return nt0().concat(window.jcNotifAngTm())};
+var na0=window.jcNotifAnggaran;window.jcNotifAnggaran=function(){return na0().concat(window.jcNotifAngTm())};
 var ag0=V.anggaran;
-V.anggaran=function(x){var out=ag0(x);try{return out+kartuLapPx()}catch(er){return out}};
+V.anggaran=function(x){var out=ag0(x);try{return out+kartuAngTm()+kartuLapPx()}catch(er){return out}};
 var tm=V.tambang;
 V.tambang=function(x){var out=tm(x);try{
  out=out.replace('<div class="card" style="margin-top:16px"><h3>🗺️ Proyek / lokasi','<div class="card" id="kartuProyek" style="margin-top:16px"><h3>🗺️ Proyek / lokasi').replace('<div class="card" style="margin-top:16px"><h3>⚗️ Batch hasil','<div class="card" id="kartuBatch" style="margin-top:16px"><h3>⚗️ Batch hasil').replace('<div class="card" style="margin-top:16px"><h3>🤝 Utang-piutang','<div class="card" id="kartuHutang" style="margin-top:16px"><h3>🤝 Utang-piutang');
