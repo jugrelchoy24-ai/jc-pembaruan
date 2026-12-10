@@ -3639,10 +3639,25 @@ function kartuSehat(){
   baris("Sinkron server",sy?(c.dirty?"Menunggu kirim":(c.pushed?"Tersinkron "+esc(tglId(c.pushed)):"Belum pernah")):"Belum diatur",sy&&!c.dirty&&c.pushed?"pos":"")+
   baris("Enkripsi",enc?"Aktif":"Mati",enc?"pos":"neg")+
   baris("Jumlah transaksi",String((S.tx||[]).length))+
-  '<div class="bgrp" style="margin-top:10px"><button class="btn sm" type="button" data-enc="cad">⬇ Unduh cadangan</button>'+(sy&&enc?'<button class="btn line sm" type="button" data-sync="kirim">☁ Kirim ke server</button>':'')+'</div><p class="k" id="sehatMsg" role="status" style="margin:8px 0 0">'+(usia!=null&&usia>7?'Sudah lebih dari 7 hari. Disarankan mengunduh cadangan.':'')+'</p></div>'
+  '<div class="bgrp" style="margin-top:10px"><button class="btn sm" type="button" data-enc="cad">⬇ Unduh cadangan</button>'+(enc?'<button class="btn line sm" type="button" data-drv="1">📤 Bagikan ke Drive</button>':'')+(sy&&enc?'<button class="btn line sm" type="button" data-sync="kirim">☁ Kirim ke server</button>':'')+'</div><p class="k" id="sehatMsg" role="status" style="margin:8px 0 0">'+(usia!=null&&usia>7?'Sudah lebih dari 7 hari. Disarankan mengunduh cadangan.':'')+'</p></div>'
 }
 var dash1=V.dashboard;
 V.dashboard=function(h){return ins(dash1(h),kartuSehat())};
+document.addEventListener("click",function(ev){
+ var d=ev.target.closest&&ev.target.closest("[data-drv]");if(!d)return;
+ var t=null;try{t=window.JCENC&&JCENC.cadangan&&JCENC.cadangan()}catch(e){}
+ if(!t){setSehat("Cadangan butuh enkripsi aktif. Aktifkan di halaman Profile.",true);return}
+ var nama="cadangan-jc-finansial-"+tgl(0)+".jcx",f=null;
+ try{f=new File([t],nama,{type:"application/octet-stream"})}catch(e){}
+ function unduh(pesan){var b=document.querySelector('#sehatKartu [data-enc="cad"]');if(b)b.click();setTimeout(function(){setSehat(pesan)},900)}
+ var bisa=false;try{bisa=!!(f&&navigator.share&&navigator.canShare&&navigator.canShare({files:[f]}))}catch(e){}
+ if(!bisa){unduh("Menu bagikan file belum didukung di sini, jadi berkas diunduh. Pindahkan ke Drive lewat aplikasi File atau Drive.");return}
+ setSehat("Membuka menu bagikan. Pilih Drive, lalu folder Anda.");
+ navigator.share({files:[f],title:"Cadangan J^C Financial System"}).then(function(){E().cadFile=iso();save();draw();setSehat("✓ Cadangan dibagikan. Periksa di Drive Anda.")}).catch(function(er){
+  if(er&&er.name==="AbortError"){setSehat("Dibatalkan. Cadangan belum dikirim.",true)}
+  else unduh("Menu bagikan tidak bisa dibuka, jadi berkas diunduh. Pindahkan ke Drive lewat aplikasi File atau Drive.")
+ })
+});
 function setSehat(t,bad){var m=document.getElementById("sehatMsg");if(m){m.textContent=t;m.className="k "+(bad?"neg":"pos")}}
 document.addEventListener("click",function(ev){
  var sk=ev.target.closest&&ev.target.closest('#sehatKartu [data-sync="kirim"]');
