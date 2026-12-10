@@ -3647,13 +3647,13 @@ document.addEventListener("click",function(ev){
  var d=ev.target.closest&&ev.target.closest("[data-drv]");if(!d)return;
  var t=null;try{t=window.JCENC&&JCENC.cadangan&&JCENC.cadangan()}catch(e){}
  if(!t){setSehat("Cadangan butuh enkripsi aktif. Aktifkan di halaman Profile.",true);return}
- var nama="cadangan-jc-finansial-"+tgl(0)+".jcx",f=null;
- try{f=new File([t],nama,{type:"application/octet-stream"})}catch(e){}
+ var nama="cadangan-jc-finansial-"+tgl(0)+".jcx.txt",f=null; /* Chrome hanya mengizinkan bagikan berkas teks/gambar/PDF; isinya tetap cadangan terenkripsi yang sama */
+ try{f=new File([t],nama,{type:"text/plain"})}catch(e){}
  function unduh(pesan){var b=document.querySelector('#sehatKartu [data-enc="cad"]');if(b)b.click();setTimeout(function(){setSehat(pesan)},900)}
  var bisa=false;try{bisa=!!(f&&navigator.share&&navigator.canShare&&navigator.canShare({files:[f]}))}catch(e){}
  if(!bisa){unduh("Menu bagikan file belum didukung di sini, jadi berkas diunduh. Pindahkan ke Drive lewat aplikasi File atau Drive.");return}
  setSehat("Membuka menu bagikan. Pilih Drive, lalu folder Anda.");
- navigator.share({files:[f],title:"Cadangan J^C Financial System"}).then(function(){E().cadFile=iso();save();draw();setSehat("✓ Cadangan dibagikan. Periksa di Drive Anda.")}).catch(function(er){
+ navigator.share({files:[f],title:"Cadangan J^C Financial System"}).then(function(){E().cadFile=iso();save();draw();setSehat("✓ Cadangan dibagikan. Periksa di Drive Anda. Namanya berakhiran .jcx.txt, itu normal.")}).catch(function(er){
   if(er&&er.name==="AbortError"){setSehat("Dibatalkan. Cadangan belum dikirim.",true)}
   else unduh("Menu bagikan tidak bisa dibuka, jadi berkas diunduh. Pindahkan ke Drive lewat aplikasi File atau Drive.")
  })
