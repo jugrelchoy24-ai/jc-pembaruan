@@ -3643,7 +3643,15 @@ function kartuSehat(){
 }
 var dash1=V.dashboard;
 V.dashboard=function(h){return ins(dash1(h),kartuSehat())};
+function setSehat(t,bad){var m=document.getElementById("sehatMsg");if(m){m.textContent=t;m.className="k "+(bad?"neg":"pos")}}
 document.addEventListener("click",function(ev){
+ var sk=ev.target.closest&&ev.target.closest('#sehatKartu [data-sync="kirim"]');
+ if(sk){var before=syncCfg().pushed,n=0;setSehat("Mengirim ke server…");
+  var iv=setInterval(function(){n++;var c=syncCfg();
+   if(c.pushed&&c.pushed!==before&&!c.dirty){clearInterval(iv);draw();setSehat("✓ Terkirim ke server.")}
+   else if(document.getElementById("jcSyncBar")){clearInterval(iv);setSehat("Data di server berbeda dengan perangkat ini. Pilih tindakan pada kotak di bawah layar.",true)}
+   else if(n>=12){clearInterval(iv);setSehat("Belum berhasil. Periksa internet, lalu coba lagi atau lihat Profile, bagian Sinkron.",true)}
+  },700);return}
  var b=ev.target.closest&&ev.target.closest('[data-enc="cad"]');
  if(b){var ok=false;try{ok=!!(window.JCENC&&JCENC.cadangan&&JCENC.cadangan())}catch(e){}
   if(ok){E().cadFile=iso();setTimeout(function(){save();draw()},400)}
