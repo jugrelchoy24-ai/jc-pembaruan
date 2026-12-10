@@ -3615,14 +3615,123 @@ document.addEventListener("visibilitychange",function(){
 
 </script>
 <script type="text/jc-app">
+/* Kesehatan data, pengingat cadangan mingguan, transaksi berulang (dengan konfirmasi).
+   Hanya menulis S.ext.cadFile dan S.ext.ulang; transaksi baru dicatat HANYA setelah Anda mengetuk Catat. */
+(function(){
+"use strict";
+function E(){var e=window.EX?window.EX():(S.ext=S.ext||{});return e}
+function ins(html,k){return html.replace(/(<div class="top">[\s\S]*?<\/a><\/div>)/,function(m){return m+k})}
+function iso(){return new Date().toISOString()}
+function tglId(t){try{return new Date(t).toLocaleDateString("id-ID",{day:"numeric",month:"short",year:"numeric"})}catch(e){return String(t)}}
+function hari(t){return Math.floor((Date.now()-new Date(t).getTime())/86400000)}
+function syncCfg(){try{return JSON.parse(localStorage.getItem("jc_sync")||"null")||{}}catch(e){return{}}}
+function enkAktif(){try{return !!(window.JCENC&&JCENC.aktif&&JCENC.aktif())}catch(e){return false}}
+function terakhir(){var e=E(),c=syncCfg(),a=[];if(e.cadFile)a.push({t:e.cadFile,s:"file"});if(c.pushed&&c.url)a.push({t:c.pushed,s:"server"});a.sort(function(x,y){return new Date(y.t)-new Date(x.t)});return a[0]||null}
+function onHash(h){return (location.hash||"#menu")===h}
+/* ---------- Kesehatan data ---------- */
+function baris(l,v,k){return '<div style="display:flex;justify-content:space-between;gap:10px;padding:5px 0;border-bottom:1px solid var(--line)"><span class="k">'+l+'</span><span class="'+(k||"")+'" style="text-align:right">'+v+'</span></div>'}
+function kartuSehat(){
+ var e=E(),c=syncCfg(),last=terakhir(),enc=enkAktif(),usia=last?hari(last.t):null,sy=!!(c.url&&c.token);
+ var cad=last?((usia<=0?"Hari ini":usia+" hari lalu")+" ("+(last.s==="file"?"file":"server")+")"):"Belum ada";
+ return '<div class="card" id="sehatKartu" style="margin-bottom:16px"><h3>🛡️ Kesehatan data</h3>'+
+  baris("Cadangan terakhir",esc(cad),last&&usia<=7?"pos":"neg")+
+  baris("Cadangan file (.jcx)",e.cadFile?esc(tglId(e.cadFile)):"Belum pernah")+
+  baris("Sinkron server",sy?(c.dirty?"Menunggu kirim":(c.pushed?"Tersinkron "+esc(tglId(c.pushed)):"Belum pernah")):"Belum diatur",sy&&!c.dirty&&c.pushed?"pos":"")+
+  baris("Enkripsi",enc?"Aktif":"Mati",enc?"pos":"neg")+
+  baris("Jumlah transaksi",String((S.tx||[]).length))+
+  '<div class="bgrp" style="margin-top:10px"><button class="btn sm" type="button" data-enc="cad">⬇ Unduh cadangan</button>'+(sy&&enc?'<button class="btn line sm" type="button" data-sync="kirim">☁ Kirim ke server</button>':'')+'</div><p class="k" id="sehatMsg" role="status" style="margin:8px 0 0">'+(usia!=null&&usia>7?'Sudah lebih dari 7 hari. Disarankan mengunduh cadangan.':'')+'</p></div>'
+}
+var dash1=V.dashboard;
+V.dashboard=function(h){return ins(dash1(h),kartuSehat())};
+document.addEventListener("click",function(ev){
+ var b=ev.target.closest&&ev.target.closest('[data-enc="cad"]');
+ if(b){var ok=false;try{ok=!!(window.JCENC&&JCENC.cadangan&&JCENC.cadangan())}catch(e){}
+  if(ok){E().cadFile=iso();setTimeout(function(){save();draw()},400)}
+  else{var m=document.getElementById("sehatMsg");if(m){m.textContent="Cadangan butuh enkripsi aktif. Aktifkan di halaman Profile.";m.className="k neg"}}
+  return}
+ var a=ev.target.closest&&ev.target.closest("[data-cadack]");
+ if(a){E().ack.cad=tgl(0);save();draw()}
+},true);
+function bannerCad(){
+ var v=document.getElementById("v");if(!v||document.getElementById("cadBar")||!onHash("#dashboard"))return;
+ var e=E(),last=terakhir();if(!(S.tx||[]).length||e.ack.cad===tgl(0))return;
+ var usia=last?hari(last.t):999;if(usia<=7)return;
+ var t=v.querySelector(".top");if(!t)return;
+ t.insertAdjacentHTML("afterend",'<div class="alarmbar" id="cadBar" role="alert"><div style="display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap"><span>🛡️ <b>Pengingat cadangan</b>: '+(last?"cadangan terakhir "+usia+" hari lalu.":"belum ada cadangan.")+'</span><span style="display:flex;gap:8px"><button class="btn sm" type="button" data-enc="cad">⬇ Unduh</button><button class="btn line sm" type="button" data-cadack="1">Tutup hari ini</button></span></div></div>')
+}
+/* ---------- Transaksi berulang ---------- */
+var uOpen=false,uMsg="";
+function lst(){var e=E();e.ulang=Array.isArray(e.ulang)?e.ulang:[];return e.ulang}
+function nextM(m){var y=+m.slice(0,4),n=+m.slice(5,7);n++;if(n>12){n=1;y++}return y+"-"+(n<10?"0":"")+n}
+function pad(n){return (n<10?"0":"")+n}
+function tunda(u){
+ var now=tgl(0),cur=now.slice(0,7),d=+now.slice(8,10),m=u.terakhir?nextM(u.terakhir):u.mulai,out=[],n=0;
+ if(!u.aktif||!m)return out;
+ while(m<=cur&&n<24){if(m<cur||d>=u.hari)out.push(m);m=nextM(m);n++}
+ return out.slice(0,3)
+}
+function semuaTunda(){var r=[];lst().forEach(function(u){tunda(u).forEach(function(m){r.push({u:u,m:m})})});return r}
+function opsiKat(sel){return KAT.filter(function(k){return k!=="Piutang"&&k!=="Tabungan"&&k!=="Investasi Emas"}).concat(["Gaji","Usaha Lain"]).map(function(k){return '<option'+(k===sel?' selected':'')+'>'+esc(k)+'</option>'}).join("")}
+function kartuUlang(){
+ var L=lst(),h='<div class="card" id="ulangKartu" style="margin-bottom:12px;padding:12px 14px"><div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap"><b style="font-size:1rem">🔁 Transaksi berulang'+(L.length?' ('+L.length+')':'')+'</b><button class="btn line sm" type="button" data-ul="buka">'+(uOpen?'Tutup':'＋ Atur')+'</button></div>';
+ if(!uOpen&&!L.length)return h+'<p class="k" style="margin:6px 0 0;font-size:.78rem">Untuk gaji, cicilan, atau iuran yang sama tiap bulan. Aplikasi hanya menawarkan; Anda yang menyetujui.</p></div>';
+ if(uOpen){
+  h+='<form id="ulForm" style="display:flex;gap:6px;flex-wrap:wrap;align-items:end;margin-top:10px"><label style="flex:1 1 150px">Nama<input name="cat" maxlength="100" required placeholder="Cicilan motor"></label><label style="flex:1 1 130px">Jenis<select name="tipe"><option value="out">Pengeluaran</option><option value="in">Pemasukan</option></select></label><label style="flex:1 1 120px">Kategori<select name="kat">'+opsiKat("Tagihan")+'</select></label><label style="flex:1 1 110px">Nominal (Rp)<input name="nom" type="number" min="1" required inputmode="numeric"></label><label style="flex:1 1 100px">Tanggal tiap bulan<input name="hari" type="number" min="1" max="28" value="1" required></label><button class="btn sm" type="submit">Simpan</button></form><p class="k" style="margin:4px 0 0;font-size:.74rem">Tanggal 1 sampai 28 supaya selalu ada di semua bulan. Mulai berlaku dari bulan ini.</p>'
+ }
+ if(L.length)h+='<div style="margin-top:8px">'+L.map(function(u){return '<div style="display:flex;gap:8px;align-items:center;justify-content:space-between;flex-wrap:wrap;padding:6px 0;border-top:1px solid var(--line)"><span style="flex:1 1 180px;min-width:0"><b>'+esc(u.cat)+'</b><br><span class="k" style="font-size:.76rem">'+(u.tipe==="in"?"Pemasukan":"Pengeluaran")+' · '+esc(u.kat)+' · '+rp(u.nom)+' · tiap tgl '+u.hari+(u.aktif?'':' · dijeda')+'</span></span><span style="display:flex;gap:6px"><button class="btn line sm" type="button" data-ul="jeda:'+esc(u.id)+'">'+(u.aktif?'⏸ Jeda':'▶ Lanjut')+'</button><button class="btn line sm" type="button" data-ul="hapus:'+esc(u.id)+'" aria-label="Hapus">🗑</button></span></div>'}).join("")+'</div>';
+ if(uMsg)h+='<p class="k" role="status" style="margin:6px 0 0">'+esc(uMsg)+'</p>';
+ return h+'</div>'
+}
+var tx2=V.transaksi;
+V.transaksi=function(h){return ins(tx2(h),kartuUlang())};
+document.addEventListener("submit",function(ev){
+ var f=ev.target;if(!f||f.id!=="ulForm")return;ev.preventDefault();ev.stopImmediatePropagation();
+ var d=Object.fromEntries(new FormData(f)),n=Math.round(+d.nom),hr=Math.round(+d.hari),cat=String(d.cat||"").trim().slice(0,100);
+ if(!cat||!(n>0)||!(hr>=1&&hr<=28)){uMsg="Isi nama, nominal, dan tanggal 1 sampai 28.";draw();return}
+ lst().push({id:uid(),cat:cat,tipe:d.tipe==="in"?"in":"out",kat:String(d.kat).slice(0,40),nom:n,hari:hr,mulai:tgl(0).slice(0,7),aktif:true,terakhir:""});
+ uMsg="Tersimpan. Saat jatuh tempo, aplikasi menawarkan untuk mencatatnya.";uOpen=false;save();draw()
+},true);
+document.addEventListener("click",function(ev){
+ var b=ev.target.closest&&ev.target.closest("[data-ul],[data-ucat],[data-uskip]");if(!b)return;
+ if(b.dataset.ul){
+  var a=b.dataset.ul.split(":"),k=a[0],id=a[1];
+  if(k==="buka"){uOpen=!uOpen;uMsg="";draw();return}
+  var L=lst(),i=L.findIndex(function(u){return u.id===id});if(i<0)return;
+  if(k==="jeda"){L[i].aktif=!L[i].aktif;save();draw()}
+  if(k==="hapus"&&confirm("Hapus aturan berulang ini? Transaksi yang sudah tercatat tidak ikut terhapus.")){L.splice(i,1);save();draw()}
+  return
+ }
+ var v=b.dataset.ucat||b.dataset.uskip,p=v.split("|"),u=lst().filter(function(x){return x.id===p[0]})[0];if(!u)return;
+ var m=p[1];if(!/^\d{4}-\d{2}$/.test(m)||tunda(u)[0]!==m)return;
+ if(b.dataset.ucat){S.tx.push({id:uid(),tgl:m+"-"+pad(u.hari),tipe:u.tipe,kat:u.kat,nom:u.nom,cat:(u.cat+" (berulang)").slice(0,120)})}
+ u.terakhir=m;save();draw()
+});
+function bannerUlang(){
+ var v=document.getElementById("v");if(!v||document.getElementById("ulangBar")||!(onHash("#dashboard")||onHash("#transaksi")))return;
+ var r=semuaTunda();if(!r.length)return;var t=v.querySelector(".top");if(!t)return;
+ t.insertAdjacentHTML("afterend",'<div class="alarmbar" id="ulangBar" role="alert"><div style="margin-bottom:6px"><b>🔁 Transaksi berulang menunggu persetujuan</b></div>'+r.slice(0,4).map(function(x){var u=x.u;return '<div style="display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap;padding:4px 0"><span style="flex:1 1 170px;min-width:0">'+esc(u.cat)+' · <b>'+rp(u.nom)+'</b> · '+u.hari+'/'+x.m.slice(5,7)+'/'+x.m.slice(0,4)+'</span><span style="display:flex;gap:6px"><button class="btn sm" type="button" data-ucat="'+esc(u.id)+'|'+x.m+'">Catat</button><button class="btn line sm" type="button" data-uskip="'+esc(u.id)+'|'+x.m+'">Lewati</button></span></div>'}).join("")+'</div>')
+}
+var draw1=window.draw;
+window.draw=function(){
+ var r=draw1.apply(this,arguments);
+ try{
+  if(onHash("#transaksi")){var c=document.getElementById("cepatKartu"),u=document.getElementById("ulangKartu");if(c&&u&&c.nextElementSibling!==u)c.insertAdjacentElement("afterend",u)}
+  bannerCad();bannerUlang()
+ }catch(x){}
+ return r
+};
+})();
+
+</script>
+<script type="text/jc-app">
 /* Kartu pengaturan "Saran AI (opsional)" (hanya di versi mandiri). */
 (function(){
 "use strict";
 if(!window.__jcShim)return;
 function cfg(){try{return JSON.parse(localStorage.getItem("jc_ai")||"null")||{}}catch(e){return{}}}
 function kartu(){
- var c=cfg(),on=!!(c.url&&c.token);
- return '<div class="card" id="aiKartu" style="margin-top:16px"><h3>🤖 Saran AI (opsional)</h3><p style="margin:6px 0 10px"><span class="pill">'+(on?'✓ Aktif':'Belum diatur')+'</span></p>'+
+ var c=cfg(),on=!!(c.url&&c.token),ok=on&&!!c.ok;
+ return '<div class="card" id="aiKartu" style="margin-top:16px"><h3>🤖 Saran AI (opsional)</h3><p style="margin:6px 0 10px"><span class="pill" id="aiPill">'+(ok?'✓ Aktif (teruji)':on?'⚠ Belum diuji':'Belum diatur')+'</span></p>'+
  '<p class="k" style="margin:0 0 8px">Mengaktifkan Saran AI, Nota AI, dan Saran K3 lewat akun API Anthropic milik Anda sendiri. Biaya sesuai pemakaian dan ditagih terpisah dari langganan Claude. Ikuti panduan di folder <b>ai-worker</b> untuk membuat alamat Worker dan token.</p>'+
  '<form id="aiForm" autocomplete="off"><label style="display:block;margin:8px 0">Alamat Worker<input type="url" id="aiUrl" placeholder="https://nama.akunanda.workers.dev" value="'+(c.url||"").replace(/"/g,"&quot;")+'" style="width:100%;box-sizing:border-box"></label>'+
  '<label style="display:block;margin:8px 0">Token aplikasi<input type="password" id="aiTok" autocomplete="off" value="'+(c.token||"").replace(/"/g,"&quot;")+'" style="width:100%;box-sizing:border-box"></label>'+
@@ -3639,7 +3748,7 @@ document.addEventListener("submit",function(e){
  var u=v("aiUrl"),t=v("aiTok");
  if(!/^https:\/\//i.test(u)){msg("Alamat Worker harus diawali https://",true);return}
  if(t.length<12){msg("Token terlalu pendek (minimal 12 karakter).",true);return}
- try{localStorage.setItem("jc_ai",JSON.stringify({url:u,token:t}));msg("Tersimpan. Memuat ulang…");setTimeout(function(){location.reload()},600)}catch(x){msg("Gagal menyimpan.",true)}
+ try{var c0=cfg();localStorage.setItem("jc_ai",JSON.stringify({url:u,token:t,ok:(c0.url===u&&c0.token===t&&c0.ok)?c0.ok:undefined}));msg("Tersimpan. Tekan Uji koneksi untuk memastikan AI bekerja. Memuat ulang…");setTimeout(function(){location.reload()},600)}catch(x){msg("Gagal menyimpan.",true)}
 },true);
 document.addEventListener("click",function(e){
  var b=e.target.closest&&e.target.closest("[data-ai]");if(!b)return;
@@ -3649,7 +3758,7 @@ document.addEventListener("click",function(e){
   msg("Menguji…");
   fetch(u,{method:"POST",headers:{"Content-Type":"application/json","X-JC-Token":t},body:JSON.stringify({messages:[{role:"user",content:"Balas persis satu kata: OK"}],tier:"quick",max_tokens:20})})
    .then(function(r){return r.json().then(function(d){return{r:r,d:d}})})
-   .then(function(x){if(x.r.ok)msg("Berhasil. AI menjawab: "+String(x.d.text||"").slice(0,40));else msg("Gagal: "+(x.d&&x.d.error||x.r.status),true)})
+   .then(function(x){if(x.r.ok){try{localStorage.setItem("jc_ai",JSON.stringify({url:u,token:t,ok:new Date().toISOString()}))}catch(e){}var pl=document.getElementById("aiPill");if(pl)pl.textContent="✓ Aktif (teruji)";msg("Berhasil. AI menjawab: "+String(x.d.text||"").slice(0,40))}else msg("Gagal: "+(x.d&&x.d.error||x.r.status),true)})
    .catch(function(){msg("Tidak bisa menghubungi Worker. Periksa alamat, internet, dan ALLOW_ORIGIN.",true)});
  }
 });
