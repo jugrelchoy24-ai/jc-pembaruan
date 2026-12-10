@@ -3805,6 +3805,7 @@ setTimeout(function(){ambil(false)},2500);document.addEventListener("visibilityc
 /* Ikon pintasan: huruf J^F saja bila profil kosong; foto + huruf bila foto profil terpasang. Tidak mengubah tampilan di dalam aplikasi. */
 (function(){
 "use strict";
+return; /* Dimatikan: ikon aplikasi kini memakai gambar J^C Financial System dari berkas ikon, bukan foto profil. */
 var link=document.querySelector('link[rel="manifest"]');if(!link||!window.fetch||!document.createElement("canvas").getContext)return;
 var base=location.origin+location.pathname.replace(/[^\/]*$/,""),statik=link.getAttribute("href"),kunci="",blobUrl=null,dasar=null,sibuk=false;
 function ambilDasar(){if(dasar)return Promise.resolve(dasar);return fetch(statik).then(function(r){return r.json()}).then(function(m){dasar=m;return m})}
