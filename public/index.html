@@ -3053,7 +3053,7 @@ function layar(){
 }
 function kunciSekarang(){var e=E().pin;if(!e)return;terbuka=false;var k=layar();k.hidden=false;document.getElementById("kunciIn").value="";document.getElementById("kunciErr").textContent="";setTimeout(function(){try{document.getElementById("kunciIn").focus()}catch(e){}},50)}
 function buka(){terbuka=true;var k=document.getElementById("kunci");if(k)k.hidden=true}
-window.kunciSekarang=kunciSekarang;
+window.kunciSekarang=kunciSekarang;window.kunciBuka=function(){salah=0;buka()};
 document.addEventListener("visibilitychange",function(){
  if(document.hidden){tersembunyiSejak=Date.now()}
  else if(E().pin&&tersembunyiSejak&&Date.now()-tersembunyiSejak>5*60*1000)kunciSekarang();
@@ -3118,7 +3118,7 @@ V.alat=function(h){
  '<div class="card"><h3>🔒 Keamanan (PIN)</h3><p class="k" style="margin:0 0 10px">'+(e.pin?'PIN aktif. Aplikasi terkunci saat dibuka dan setelah 5 menit ditinggalkan.':'Belum ada PIN. Pasang PIN 4 sampai 8 angka supaya orang lain tidak bisa membuka aplikasi di perangkat ini.')+'</p>'+
  (e.pin?'<div class="bgrp c"><button class="btn sm" data-pin="kunci">Kunci sekarang</button><button class="btn line sm" data-pin="ubah">Ubah PIN</button><button class="btn line sm" data-pin="hapus">Hapus PIN</button></div>':'<div class="bgrp c"><button class="btn sm" data-pin="ubah">Pasang PIN</button></div>')+
  '<form id="pinForm" hidden style="margin-top:10px;display:grid;gap:8px;max-width:260px">'+(e.pin?'<label>PIN lama<input name="lama" type="password" inputmode="numeric" maxlength="8" autocomplete="off"></label>':'')+'<label>PIN baru<input name="baru" type="password" inputmode="numeric" maxlength="8" autocomplete="off"></label><label>Ulangi PIN baru<input name="ulang" type="password" inputmode="numeric" maxlength="8" autocomplete="off"></label><label style="display:flex;gap:8px;align-items:center;flex-direction:row"><input type="checkbox" data-lihatpin style="width:auto"> Tampilkan PIN</label><div class="bgrp c"><button class="btn sm" type="submit">Simpan PIN</button><button class="btn line sm" type="button" data-pin="batal">Batal</button></div></form><p id="pinMsg" class="k" role="status" style="margin:8px 0 0"></p>'+
- '<p class="k" style="margin:8px 0 0">PIN ini mengunci tampilan aplikasi. Ia bukan enkripsi, dan data tetap tersimpan di perangkat ini (tidak terenkripsi). Sidik jari belum tersedia di sini.</p></div>'+
+ '<p class="k" style="margin:8px 0 0">PIN ini mengunci tampilan aplikasi. Ia bukan enkripsi, dan data tetap tersimpan di perangkat ini (tidak terenkripsi).</p><div id="bioBlok"></div></div>'+
  '<div class="card"><h3>🎨 Tampilan</h3><p class="k" style="margin:0 0 6px">Tema</p>'+seg("tema",[["terang","Terang"],["gelap","Gelap"],["crypto","₿ Crypto"],["tambang","⛏️ Tambang Rakyat"],["k3","🦺 K3"]],(s.tema==="gelap"||TEMA2[s.tema])?s.tema:"terang")+
  '<p class="k" style="margin:12px 0 6px">Ukuran huruf</p>'+seg("huruf",[[90,"Kecil"],[100,"Normal"],[115,"Besar"],[130,"Sangat besar"]],s.huruf||100)+'</div>'+
  '<div class="card"><h3>🏢 Identitas laporan</h3><form id="usahaForm" class="form" style="display:grid;gap:8px"><label>Nama usaha<input name="usaha" maxlength="80" value="'+esc(s.usaha||"")+'" placeholder="Contoh: CV Jugrel Mining"></label><label>Kontak atau alamat<input name="kontak" maxlength="120" value="'+esc(s.kontak||"")+'" placeholder="Alamat atau nomor telepon"></label><div class="bgrp c"><button class="btn sm" type="submit">Simpan</button></div></form><p class="k" style="margin:8px 0 0">Tampil sebagai kop di semua Laporan yang dicetak atau diunduh (Cetak, PDF, Word, PowerPoint, Excel, HTML).</p><p id="usahaMsg" class="k pos" role="status" style="margin:6px 0 0"></p></div>'+
@@ -3162,6 +3162,71 @@ document.addEventListener("submit",async function(ev){
  if(f.id==="usahaForm"){ev.preventDefault();ev.stopImmediatePropagation();var e2=E(),d2=Object.fromEntries(new FormData(f));e2.set.usaha=String(d2.usaha||"").trim().slice(0,80);e2.set.kontak=String(d2.kontak||"").trim().slice(0,120);save();draw();var um=document.getElementById("usahaMsg");if(um)um.textContent="Tersimpan. Identitas ini dipakai di kop Cetak, PDF, Word, PowerPoint, Excel, dan berkas HTML."}
 },true);
 setTimeout(function(){draw()},0);
+})();
+</script>
+<script type="text/jc-app">
+/* Sidik jari / wajah / kunci layar HP untuk membuka kunci PIN. Cara masuk dengan kata sandi TIDAK diubah; PIN tetap ada sebagai cadangan.
+   Kredensial hanya disimpan di perangkat ini (localStorage jc_bio), tidak ikut sinkron atau cadangan. */
+(function(){
+"use strict";
+var KB="jc_bio";
+function E(){return window.EX()}
+function ambilBio(){try{return JSON.parse(localStorage.getItem(KB)||"null")}catch(e){return null}}
+function simpanBio(v){try{if(v)localStorage.setItem(KB,JSON.stringify(v));else localStorage.removeItem(KB)}catch(e){}}
+function tersedia(){return !!(window.PublicKeyCredential&&navigator.credentials&&navigator.credentials.create&&window.isSecureContext)}
+function b64(buf){var s="",u=new Uint8Array(buf);for(var i=0;i<u.length;i++)s+=String.fromCharCode(u[i]);return btoa(s)}
+function ub64(t){var s=atob(t),u=new Uint8Array(s.length);for(var i=0;i<s.length;i++)u[i]=s.charCodeAt(i);return u}
+function acak(n){return crypto.getRandomValues(new Uint8Array(n))}
+function daftar(){
+ return navigator.credentials.create({publicKey:{
+  challenge:acak(32),rp:{name:"J^C Financial System"},
+  user:{id:acak(16),name:"jc-pengguna",displayName:"Pemilik J^C"},
+  pubKeyCredParams:[{type:"public-key",alg:-7},{type:"public-key",alg:-257}],
+  authenticatorSelection:{authenticatorAttachment:"platform",userVerification:"required",residentKey:"discouraged"},
+  timeout:60000,attestation:"none"}}).then(function(c){if(!c)throw new Error("batal");simpanBio({id:b64(c.rawId),t:new Date().toISOString()});return true})
+}
+function verifikasi(){
+ var b=ambilBio();if(!b)return Promise.reject(new Error("belum"));
+ return navigator.credentials.get({publicKey:{challenge:acak(32),allowCredentials:[{type:"public-key",id:ub64(b.id),transports:["internal"]}],userVerification:"required",timeout:60000}}).then(function(a){if(!a)throw new Error("batal");return true})
+}
+var sedang=false,sudahOtomatis=false;
+function coba(){
+ if(sedang)return;sedang=true;var er=document.getElementById("kunciErr");
+ verifikasi().then(function(){sedang=false;if(window.kunciBuka)window.kunciBuka()}).catch(function(){sedang=false;if(er)er.textContent="Sidik jari tidak cocok atau dibatalkan. Masukkan PIN."})
+}
+function periksaKunci(){
+ var k=document.getElementById("kunci");
+ if(!k||k.hidden){sudahOtomatis=false;return}
+ var ada=ambilBio();if(!ada||!E().pin||!tersedia())return;
+ if(!document.getElementById("kunciBio")){
+  var btn=document.getElementById("kunciBtn");if(!btn)return;
+  var x=document.createElement("button");x.id="kunciBio";x.type="button";x.className="btn line";x.style.cssText="margin-top:10px;width:100%";x.textContent="👆 Buka dengan sidik jari / wajah";
+  x.addEventListener("click",coba);btn.insertAdjacentElement("afterend",x);
+ }
+ if(!sudahOtomatis){sudahOtomatis=true;setTimeout(coba,350)}
+}
+function kunciIsi(){return String(!!ambilBio())+(E().pin?"p":"n")}
+function isiBlok(){
+ var el=document.getElementById("bioBlok");if(!el||el.dataset.siap===kunciIsi())return;
+ el.dataset.siap=kunciIsi();
+ var h='';
+ if(!E().pin)h='<p class="k" style="margin:8px 0 0">Sidik jari/wajah dipakai untuk membuka kunci PIN. Pasang PIN dulu, lalu aktifkan di sini.</p>';
+ else if(!tersedia())h='<p class="k" style="margin:8px 0 0">Sidik jari/wajah tidak tersedia di perangkat atau browser ini. Buka aplikasi lewat alamat https di Chrome HP yang sudah memakai kunci layar.</p>';
+ else if(ambilBio())h='<p class="k" style="margin:10px 0 6px"><b>👆 Sidik jari/wajah aktif</b> di perangkat ini. PIN tetap bisa dipakai kapan saja.</p><div class="bgrp c"><button class="btn line sm" type="button" data-bio="off">Matikan sidik jari</button></div>';
+ else h='<div class="bgrp c" style="margin-top:10px"><button class="btn sm" type="button" data-bio="on">👆 Aktifkan sidik jari / wajah</button></div><p class="k" style="margin:6px 0 0">Memakai kunci layar HP Anda (sidik jari, wajah, atau pola). Hanya untuk perangkat ini.</p>';
+ el.innerHTML=h+'<p id="bioMsg" class="k" role="status" style="margin:6px 0 0"></p>';
+}
+function pesan(t,bad){var m=document.getElementById("bioMsg");if(m){m.textContent=t;m.className="k"+(bad?" neg":"")}}
+function segarBlok(){var el=document.getElementById("bioBlok");if(el)el.dataset.siap="";isiBlok()}
+document.addEventListener("click",function(ev){
+ var b=ev.target.closest&&ev.target.closest("[data-bio]");if(!b)return;
+ if(b.dataset.bio==="off"){simpanBio(null);segarBlok();pesan("Sidik jari dimatikan.");return}
+ if(!E().pin){pesan("Pasang PIN dulu.",true);return}
+ pesan("Ikuti petunjuk di layar HP…");
+ daftar().then(function(){segarBlok();pesan("✓ Sidik jari/wajah aktif. Coba: tekan Kunci sekarang.")})
+  .catch(function(e){pesan(e&&e.name==="NotAllowedError"?"Dibatalkan atau ditolak. Pastikan HP sudah punya kunci layar sidik jari/wajah.":"Tidak bisa mengaktifkan di perangkat ini.",true)});
+});
+setInterval(function(){try{if(!E().pin&&ambilBio())simpanBio(null);periksaKunci();isiBlok()}catch(e){}},400);
 })();
 </script>
 
