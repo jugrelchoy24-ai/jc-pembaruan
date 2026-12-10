@@ -1636,6 +1636,8 @@ var TOG=[
  {id:"cekGanda",k:"cek",l:"🔎 Cek data ganda",n:function(c){return c.querySelectorAll(".row").length}},
  {id:"peringatanAng",k:"t_ang",l:"🔔 Peringatan anggaran",n:function(c){return c.querySelectorAll(".row").length}},
  {id:"peringatanTm",k:"t_tm",l:"🔔 Notifikasi tambang",n:function(c){var h=c.querySelector("summary,h3");return /^(✅|ℹ️)/.test((h&&h.textContent||"").trim())?0:c.querySelectorAll(".row").length}},
+ {id:"ulangKartu",k:"t_ul",l:"🔁 Transaksi berulang",n:function(){return window.jcUlangTunda?window.jcUlangTunda():0}},
+ {id:"cepatKartu",k:"t_cc",l:"⚡ Catat cepat"},
  {id:"kartuProyek",k:"t_kp",l:"🗺️ Proyek / lokasi"},
  {id:"statusPx",k:"t_sp",l:"⏳ Status pengolahan",n:function(){return window.jcStatusRugi?window.jcStatusRugi():0}},
  {id:"kartuBatch",k:"t_kb",l:"⚗️ Batch hasil & kadar"},
