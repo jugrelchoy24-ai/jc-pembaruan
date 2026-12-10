@@ -2042,7 +2042,13 @@ function pesanSalah(e,n){
  if(e&&e.message==="muat")return "Pembuat file "+n+" gagal dimuat. Periksa koneksi internet lalu coba lagi.";
  return "Gagal membuat file "+n+". Coba lagi, atau pakai Cetak.";
 }
-async function ekspor(k){
+async function bagikanLap(nama,blob,mime){
+ var f=null;try{f=new File([blob],nama,{type:mime})}catch(e){}
+ if(!f||!navigator.share||!navigator.canShare)return "unduh";
+ try{if(!navigator.canShare({files:[f]}))return "unduh"}catch(e){return "unduh"}
+ try{await navigator.share({files:[f],title:nama});return "ok"}catch(e){return e&&e.name==="AbortError"?"batal":"unduh"}
+}
+async function ekspor(k,drv){
  if(sibuk)return;var F=FORMAT[k];if(!F)return;
  sibuk=true;setPesan("Menyiapkan "+F.n+"…");
  try{
@@ -2051,6 +2057,13 @@ async function ekspor(k){
   var data=await F.f(susun());
   if(data instanceof Blob&&data.type!==F.mime)data=new Blob([data],{type:F.mime});
   var nf=namaFile(F.ext);
+  if(drv){
+   var r=await bagikanLap(nf,data,F.mime);
+   if(r==="ok"){setPesan("✓ "+F.n+" dibagikan. Pilih Drive dan folder Anda.");sibuk=false;return}
+   if(r==="batal"){setPesan("Dibatalkan.");sibuk=false;return}
+   await simpanFile(nf,data);
+   setPesan("Berbagi tidak tersedia untuk "+F.n+", file diunduh: "+nf+". Unggah ke Drive dari unduhan.");sibuk=false;return;
+  }
   await simpanFile(nf,data);
   setPesan("File "+F.n+" siap: "+nf);
  }catch(e){setPesan(pesanSalah(e,F.n))}
@@ -2063,7 +2076,7 @@ function tutupMenu(){
 }
 function jadwalTutup(){clearTimeout(menuT);menuT=setTimeout(tutupMenu,8000)}
 function htmlMenu(){
- var it=[["cetak","🖨️","Cetak"],["pdf","📄","PDF"],["docx","📝","Word (.docx)"],["pptx","📊","PowerPoint (.pptx)"],["xlsx","📈","Excel (.xlsx)"],["html","🌐","Berkas cetak (HTML)"]];
+ var it=[["cetak","🖨️","Cetak"],["pdf","📄","PDF"],["docx","📝","Word (.docx)"],["pptx","📊","PowerPoint (.pptx)"],["xlsx","📈","Excel (.xlsx)"],["html","🌐","Berkas cetak (HTML)"],["drv-pdf","📤","PDF ke Drive"],["drv-docx","📤","Word ke Drive"],["drv-pptx","📤","PowerPoint ke Drive"],["drv-xlsx","📤","Excel ke Drive"],["drv-html","📤","HTML ke Drive"]];
  return '<div id="menuUnduh" role="menu" style="position:absolute;z-index:15;top:calc(100% + 6px);left:0;min-width:230px;background:#fff;border:2px solid var(--line);border-radius:14px;box-shadow:0 12px 30px rgba(0,0,0,.2);padding:6px;display:grid;gap:2px">'+
   it.map(function(x){return '<button role="menuitem" data-lap="'+x[0]+'" style="all:unset;box-sizing:border-box;cursor:pointer;padding:10px 12px;border-radius:10px;display:flex;gap:10px;align-items:center;font-weight:600">'+x[1]+' <span>'+x[2]+'</span></button>'}).join("")+'</div>';
 }
@@ -2115,6 +2128,16 @@ document.addEventListener("click",function(e){
  if(k==="cetak"){
   try{window.print();setPesan("Jika jendela cetak tidak muncul, pilih PDF atau Berkas cetak (HTML) lalu cetak dari browser.")}catch(x){setPesan("Cetak tidak bisa dibuka di sini. Pilih PDF atau Berkas cetak (HTML).")}
  }else if(k==="html"){unduhBerkas().then(function(){setPesan(pesan)})}
+ else if(k==="drv-html"){
+  var tx=berkas(),nm=namaFile("html");
+  setPesan("Membuka menu berbagi…");
+  bagikanLap(nm,tx,"text/html").then(function(r){
+   if(r==="unduh")return bagikanLap(nm+".txt",tx,"text/plain");return r}).then(function(r){
+   if(r==="ok")setPesan("✓ HTML dibagikan. Pilih Drive dan folder Anda.");
+   else if(r==="batal")setPesan("Dibatalkan.");
+   else unduhBerkas().then(function(){setPesan("Berbagi tidak tersedia, file diunduh. Unggah ke Drive dari unduhan.")})});
+ }
+ else if(k.indexOf("drv-")===0)ekspor(k.slice(4),true);
  else ekspor(k);
 });
 document.addEventListener("pointerover",function(e){if(menuBuka&&e.target.closest&&e.target.closest("#menuUnduh"))jadwalTutup()});
