@@ -332,6 +332,7 @@ var rp=function(n){return (n<0?"-":"")+"Rp"+Math.abs(Math.round(n)).toLocaleStri
 var esc=function(s){return String(s).replace(/[&<>"]/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]})};
 var uid=function(){return Date.now().toString(36)+Math.random().toString(36).slice(2,6)};
 function tgl(off){var d=new Date();d.setDate(d.getDate()-off);return d.toISOString().slice(0,10)}
+function jcStamp(t){var d=t?new Date(t):new Date();if(isNaN(d.getTime()))d=new Date();function z(n){return(n<10?"0":"")+n}return d.getFullYear()+"-"+z(d.getMonth()+1)+"-"+z(d.getDate())+"_"+z(d.getHours())+"-"+z(d.getMinutes())}
 function demo(){return{profil:{nama:"",target:500000000},
  neraca:[{id:"a1",jenis:"kas",nama:"Tabungan Bank",nilai:25000000},{id:"a2",jenis:"kas",nama:"Dompet / Tunai",nilai:2000000},{id:"a3",jenis:"aset",nama:"Motor",nilai:18000000},{id:"u1",jenis:"utang",nama:"Cicilan HP",nilai:3000000}],
  tx:[{id:"t1",tgl:tgl(2),tipe:"in",kat:"Gaji",nom:8000000,cat:"Gaji bulanan"},{id:"t2",tgl:tgl(1),tipe:"out",kat:"Makan",nom:450000,cat:"Belanja mingguan"},{id:"t3",tgl:tgl(1),tipe:"out",kat:"Transport",nom:200000,cat:"Bensin"},{id:"t4",tgl:tgl(0),tipe:"out",kat:"Tagihan",nom:650000,cat:"Listrik & internet"},{id:"t5",tgl:tgl(40),tipe:"in",kat:"Gaji",nom:8000000,cat:""},{id:"t6",tgl:tgl(41),tipe:"out",kat:"Belanja",nom:1200000,cat:""}],
@@ -820,21 +821,21 @@ document.addEventListener("click",function(e){
  var k=b.dataset.bk;
  if(k==="json"){
   var isi=JSON.stringify({app:"jc-finansial",versi:1,dibuat:new Date().toISOString(),data:S},null,1);
-  unduh("jc-finansial-cadangan-"+tgl(0)+".json",isi,"application/json").then(function(){S.cadangan=Date.now();save();draw();info("Cadangan terunduh. Unggah ke Google Drive Anda.")}).catch(gagalUnduh);
+  unduh("jc-finansial-cadangan-"+jcStamp()+".json",isi,"application/json").then(function(){S.cadangan=Date.now();save();draw();info("Cadangan terunduh. Unggah ke Google Drive Anda.")}).catch(gagalUnduh);
  }else if(k==="drv-json"){
   var isi2=JSON.stringify({app:"jc-finansial",versi:1,dibuat:new Date().toISOString(),data:S},null,1);
-  bagikanFile("jc-finansial-cadangan-"+tgl(0)+".json",isi2,function(){return unduh("jc-finansial-cadangan-"+tgl(0)+".json",isi2,"application/json")}).then(function(r){
+  bagikanFile("jc-finansial-cadangan-"+jcStamp()+".json",isi2,function(){return unduh("jc-finansial-cadangan-"+jcStamp()+".json",isi2,"application/json")}).then(function(r){
    if(r==="ok"){S.cadangan=Date.now();save();draw();info("✓ Cadangan dibagikan. Berkas berakhiran .txt itu normal.")}
    else if(r==="batal")info("Dibatalkan.");
    else{S.cadangan=Date.now();save();draw();info("Berbagi tidak tersedia, cadangan diunduh. Unggah ke Drive.")}
   }).catch(gagalUnduh);
  }else if(k==="drv-csv"){
   var isi3=csv();
-  bagikanFile("jc-finansial-transaksi-"+tgl(0)+".csv",isi3,function(){return unduh("jc-finansial-transaksi-"+tgl(0)+".csv",isi3,"text/csv")}).then(function(r){
+  bagikanFile("jc-finansial-transaksi-"+jcStamp()+".csv",isi3,function(){return unduh("jc-finansial-transaksi-"+jcStamp()+".csv",isi3,"text/csv")}).then(function(r){
    info(r==="ok"?"✓ Transaksi dibagikan.":r==="batal"?"Dibatalkan.":"Berbagi tidak tersedia, transaksi diunduh.")
   }).catch(gagalUnduh);
  }else if(k==="csv"){
-  unduh("jc-finansial-transaksi-"+tgl(0)+".csv",csv(),"text/csv").then(function(){info("Transaksi terunduh.")}).catch(gagalUnduh);
+  unduh("jc-finansial-transaksi-"+jcStamp()+".csv",csv(),"text/csv").then(function(){info("Transaksi terunduh.")}).catch(gagalUnduh);
  }else if(k==="demo"){
   dua(b,"Klik lagi untuk menghapus",function(){
    ["neraca","tx","kripto","tam"].forEach(function(n){S[n]=S[n].filter(function(x){return !DEMO_ID[x.id]})});
@@ -1419,23 +1420,23 @@ document.addEventListener("click",function(e){
  if(a==="auto")return;
  if(a==="simpan")kirim("manual",catatan("manual"),false);
  else if(a==="muat"){daftar=null;pesan="";segar();muat()}
- else if(a.indexOf("unduh:")===0)ambil(a.slice(6),function(d){if(!d.blob){pesan="Cadangan kosong.";segar();return}simpanFile("jc-finansial-server-"+String(d.t||"").slice(0,10)+".json",d.blob,"application/json");pesan="Cadangan server terunduh.";segar()});
+ else if(a.indexOf("unduh:")===0)ambil(a.slice(6),function(d){if(!d.blob){pesan="Cadangan kosong.";segar();return}simpanFile("jc-finansial-server-"+jcStamp(d.t)+".json",d.blob,"application/json");pesan="Cadangan server terunduh.";segar()});
  else if(a.indexOf("drvu:")===0)ambil(a.slice(5),function(d){
   if(!d.blob){pesan="Cadangan kosong.";segar();return}
-  var nm="jc-finansial-server-"+String(d.t||"").slice(0,10)+".json";
+  var nm="jc-finansial-server-"+jcStamp(d.t)+".json";
   pesan="Membuka menu berbagi…";segar();
   window.jcBagikan(nm,d.blob,function(){simpanFile(nm,d.blob,"application/json");return Promise.resolve()}).then(function(r){
    pesan=r==="ok"?"✓ Cadangan server dibagikan (terenkripsi). Berkas .txt itu normal.":r==="batal"?"Dibatalkan.":"Berbagi tidak tersedia, cadangan diunduh.";segar()}).catch(function(){pesan="Gagal membagikan.";segar()})});
  else if(a.indexOf("drvc:")===0)ambil(a.slice(5),function(d){
   if(!d.csv){pesan="Cadangan ini tidak memuat CSV.";segar();return}
   JCENC.bukaTeks(JSON.parse(d.csv)).then(function(t){
-   var nm="jc-finansial-transaksi-server-"+String(d.t||"").slice(0,10)+".csv";
+   var nm="jc-finansial-transaksi-server-"+jcStamp(d.t)+".csv";
    return window.jcBagikan(nm,t,function(){simpanFile(nm,t,"text/csv");return Promise.resolve()}).then(function(r){
     pesan=r==="ok"?"✓ Transaksi (CSV) dibagikan.":r==="batal"?"Dibatalkan.":"Berbagi tidak tersedia, CSV diunduh.";segar()})})
    .catch(function(){pesan="CSV ini dibuat dengan kata sandi lama. Buka lewat Unduh cadangan lalu Pulihkan dari file.";segar()})});
  else if(a.indexOf("csv:")===0)ambil(a.slice(4),function(d){
   if(!d.csv){pesan="Cadangan ini tidak memuat CSV.";segar();return}
-  JCENC.bukaTeks(JSON.parse(d.csv)).then(function(t){simpanFile("jc-finansial-transaksi-server-"+String(d.t||"").slice(0,10)+".csv",t,"text/csv");pesan="Transaksi (CSV) terunduh.";segar()})
+  JCENC.bukaTeks(JSON.parse(d.csv)).then(function(t){simpanFile("jc-finansial-transaksi-server-"+jcStamp(d.t)+".csv",t,"text/csv");pesan="Transaksi (CSV) terunduh.";segar()})
    .catch(function(){pesan="CSV ini dibuat dengan kata sandi lama. Buka lewat Unduh cadangan lalu Pulihkan dari file.";segar()})});
  else if(a.indexOf("hapus:")===0){
   if(!b.dataset.siap){b.dataset.siap="1";b.textContent="Yakin?";setTimeout(function(){delete b.dataset.siap;if(b.isConnected)b.textContent="✕"},4000);return}
@@ -1724,7 +1725,7 @@ function hitungBln(){
  else bln="multi";
 }
 function slug(s){return String(s).toLowerCase().replace(/[^a-z0-9]+/g,"-").replace(/^-+|-+$/g,"")}
-function namaFile(ext){return "laporan-keuangan-"+slug(namaBln(bln))+"."+ext}
+function namaFile(ext){return "laporan-keuangan-"+slug(namaBln(bln))+"-"+jcStamp()+"."+ext}
 function geser(m,n){var y=+m.slice(0,4),k=+m.slice(5,7)-1-n;while(k<0){k+=12;y--}return y+"-"+("0"+(k+1)).slice(-2)}
 function dari(m){
  var t=m==="semua"?S.tx.slice():m==="multi"?S.tx.filter(function(x){return terpilih.indexOf(x.tgl.slice(0,7))>-1}):S.tx.filter(function(x){return x.tgl.slice(0,7)===m});
@@ -3662,7 +3663,7 @@ document.addEventListener("click",function(e){
  if(b.dataset.enc==="kunci")JCENC.kunci();
  if(b.dataset.enc==="cad"){
   var t=JCENC.cadangan();if(!t){msg("Belum ada data terenkripsi.",true);return}
-  var d=new Date(),n="cadangan-jc-finansial-"+d.toISOString().slice(0,10)+".jcx",a=document.createElement("a");a.href=URL.createObjectURL(new Blob([t],{type:"application/octet-stream"}));a.download=n;document.body.appendChild(a);a.click();a.remove();msg("Cadangan terenkripsi diunduh: "+n)
+  var d=new Date(),n="cadangan-jc-finansial-"+jcStamp()+".jcx",a=document.createElement("a");a.href=URL.createObjectURL(new Blob([t],{type:"application/octet-stream"}));a.download=n;document.body.appendChild(a);a.click();a.remove();msg("Cadangan terenkripsi diunduh: "+n)
  }
 });
 var tHid=0;
@@ -3706,7 +3707,7 @@ document.addEventListener("click",function(ev){
  var d=ev.target.closest&&ev.target.closest("[data-drv]");if(!d)return;
  var t=null;try{t=window.JCENC&&JCENC.cadangan&&JCENC.cadangan()}catch(e){}
  if(!t){setSehat("Cadangan butuh enkripsi aktif. Aktifkan di halaman Profile.",true);return}
- var nama="cadangan-jc-finansial-"+tgl(0)+".jcx.txt",f=null; /* Chrome hanya mengizinkan bagikan berkas teks/gambar/PDF; isinya tetap cadangan terenkripsi yang sama */
+ var nama="cadangan-jc-finansial-"+jcStamp()+".jcx.txt",f=null; /* Chrome hanya mengizinkan bagikan berkas teks/gambar/PDF; isinya tetap cadangan terenkripsi yang sama */
  try{f=new File([t],nama,{type:"text/plain"})}catch(e){}
  function unduh(pesan){var b=document.querySelector('#sehatKartu [data-enc="cad"]');if(b)b.click();setTimeout(function(){setSehat(pesan)},900)}
  var bisa=false;try{bisa=!!(f&&navigator.share&&navigator.canShare&&navigator.canShare({files:[f]}))}catch(e){}
