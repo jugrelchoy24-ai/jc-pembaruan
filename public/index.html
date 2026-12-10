@@ -1123,15 +1123,17 @@ function kartuPeringatan(){
   var b=S.ang[k]||0,u=h.kat[k]||0;
   if(st[k]==="lewat")over.push({k:k,b:b,u:u});else if(st[k]==="hampir")near.push({k:k,b:b,u:u});
  });
- var warna=over.length?"var(--red)":near.length?"var(--gold)":"var(--pos)";
- var c='<div class="card" id="peringatanAng" style="margin-bottom:16px;border-top-color:'+warna+'"><h3>'+(over.length?"⚠️ Anggaran terlewati":near.length?"🔔 Hampir mencapai batas":"✅ Anggaran aman")+'</h3>';
- if(!over.length&&!near.length)c+='<p class="k" style="margin:0">Semua pos masih di bawah 80% dari batas bulan ini.</p>';
+ var ex=[];try{ex=window.jcNotifAnggaran?window.jcNotifAnggaran():[]}catch(e){ex=[]}
+ var warna=over.length?"var(--red)":(near.length||ex.length)?"var(--gold)":"var(--pos)";
+ var c='<div class="card" id="peringatanAng" style="margin-bottom:16px;border-top-color:'+warna+'"><h3>'+(over.length?"⚠️ Anggaran terlewati":near.length?"🔔 Hampir mencapai batas":ex.length?"🔔 Ada yang perlu dicek":"✅ Anggaran aman")+'</h3>';
+ if(!over.length&&!near.length&&!ex.length)c+='<p class="k" style="margin:0">Semua pos masih di bawah 80% dari batas bulan ini.</p>';
  over.forEach(function(x){
   c+='<div class="row"><div class="l"><b>'+esc(x.k)+'</b><span class="neg"><b>Lewat '+rp(x.u-x.b)+'</b></span></div><div class="k">Terpakai '+rp(x.u)+' dari batas '+rp(x.b)+' ('+Math.round(x.u/x.b*100)+'%)</div></div>';
  });
  near.forEach(function(x){
   c+='<div class="row"><div class="l"><b>'+esc(x.k)+'</b><span style="color:var(--em)"><b>'+Math.round(x.u/x.b*100)+'% terpakai</b></span></div><div class="k">Sisa '+rp(x.b-x.u)+' dari batas '+rp(x.b)+'</div></div>';
  });
+ ex.forEach(function(x){c+='<div class="row"><div class="l"><b>'+esc(x.j)+'</b><span style="color:var(--em)"><b>'+esc(x.t)+'</b></span></div><div class="k">'+esc(x.k)+'</div></div>'});
  return c+'</div>';
 }
 
@@ -1638,6 +1640,7 @@ var TOG=[
  {id:"kartuHutang",k:"t_kh",l:"🤝 Utang-piutang mitra",n:function(){return window.jcHutangTelat?window.jcHutangTelat():0}},
  {id:"lapProyek",k:"t_lpx",l:"📊 Laporan per proyek"},
  {id:"k3ins",k:"t_k3i",l:"📋 Inspeksi K3",n:function(){return window.jcTemuanK3?window.jcTemuanK3():0}},
+ {id:"notifHal",k:"t_nh",l:function(){return window.jcNamaNotif?window.jcNamaNotif():"🔔 Notifikasi"},n:function(c){return c.querySelectorAll(".row").length}},
  {id:"saranAI",k:"t_ai",l:"💡 Saran AI"},
  {id:"saranTm",k:"t_aitm",l:"💡 Saran AI tambang"},
  {id:"saranK3",k:"t_aik3",l:"🦺 Saran AI K3"},
@@ -1689,7 +1692,7 @@ draw=function(){
   c.style.display=on?"":"none";
   var d=c.querySelector("details");if(d&&on&&!d.open&&!buka[t.k+"_d"]&&paksa)d.open=true;
   var n=t.n?t.n(c):null,ok=t.ok?t.ok(c,n):(n===0);
-  bt.push('<button class="btn line sm tog" '+(t.id==="cekGanda"?'id="btnCek" ':'')+'data-tog="'+t.id+'" aria-expanded="'+on+'">'+t.l+(n===null?'':'<span class="bd'+(ok?" ok":"")+'">'+(ok?"✓":n)+'</span>')+'</button>');
+  bt.push('<button class="btn line sm tog" '+(t.id==="cekGanda"?'id="btnCek" ':'')+'data-tog="'+t.id+'" aria-expanded="'+on+'">'+(typeof t.l==="function"?t.l():t.l)+(n===null?'':'<span class="bd'+(ok?" ok":"")+'">'+(ok?"✓":n)+'</span>')+'</button>');
  });
  if(!bt.length)return;
  top.insertAdjacentHTML("afterend",'<div id="btnCekBar" class="bgrp" style="margin:0 0 14px">'+bt.join("")+'</div>');
@@ -3766,6 +3769,7 @@ function enkAktif(){try{return !!(window.JCENC&&JCENC.aktif&&JCENC.aktif())}catc
 function batasCad(){var n=+E().cadHari;return n>0?n:7}
 function terakhir(){var e=E(),c=syncCfg(),a=[];if(e.cadFile)a.push({t:e.cadFile,s:"file"});if(c.pushed&&c.url)a.push({t:c.pushed,s:"server"});a.sort(function(x,y){return new Date(y.t)-new Date(x.t)});return a[0]||null}
 function onHash(h){return (location.hash||"#menu")===h}
+window.jcDataSehat=function(){var e=E(),c=syncCfg(),last=terakhir();return{usia:last?hari(last.t):null,enc:enkAktif(),sync:!!(c.url&&c.token),dirty:!!c.dirty,batas:batasCad(),ujiCad:e.ujiCad||null,cadFile:e.cadFile||null,pin:!!e.pin}};
 /* ---------- Kesehatan data ---------- */
 function baris(l,v,k){return '<div style="display:flex;justify-content:space-between;gap:10px;padding:5px 0;border-bottom:1px solid var(--line)"><span class="k">'+l+'</span><span class="'+(k||"")+'" style="text-align:right">'+v+'</span></div>'}
 function kartuSehat(){
@@ -3877,6 +3881,7 @@ function tunda(u){
  return out.slice(0,3)
 }
 function semuaTunda(){var r=[];lst().forEach(function(u){tunda(u).forEach(function(m){r.push({u:u,m:m})})});return r}
+window.jcUlangTunda=function(){try{return semuaTunda().length}catch(e){return 0}};
 function opsiKat(sel){return KAT.filter(function(k){return k!=="Piutang"&&k!=="Tabungan"&&k!=="Investasi Emas"}).concat(["Gaji","Usaha Lain"]).map(function(k){return '<option'+(k===sel?' selected':'')+'>'+esc(k)+'</option>'}).join("")}
 function kartuUlang(){
  var L=lst(),h='<div class="card" id="ulangKartu" style="margin-bottom:12px;padding:12px 14px"><div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap"><b style="font-size:1rem">🔁 Transaksi berulang'+(L.length?' ('+L.length+')':'')+'</b><button class="btn line sm" type="button" data-ul="buka">'+(uOpen?'Tutup':'＋ Atur')+'</button></div>';
@@ -4447,10 +4452,109 @@ window.jcNotifTambang=function(){
   if(r.ha>0&&r.laba<0&&a.length<12)a.push({lvl:1,j:"Proyek "+p.nama+" masih rugi",k:"Hasil "+rpf(r.ha)+" lebih kecil dari modal dan biaya "+rpf(r.biaya)+".",t:"Rugi "+rpf(-r.laba)})});
  return a;
 };
+window.jcNotifAnggaran=function(){var a=[],e=E();
+ e.proyek.forEach(function(p){var t=S.tx.filter(function(x){return x.usaha==="tambang"&&TJN[x.tj]&&e.px[x.id]===p.id}),r=ringkasPx(t);
+  if(r.ha>0&&r.laba<0)a.push({lvl:1,j:"Proyek "+p.nama+" masih rugi",k:"Hasil "+rpf(r.ha)+" lebih kecil dari modal dan biaya "+rpf(r.biaya)+".",t:"Rugi "+rpf(-r.laba)})});
+ return a};
+var ag0=V.anggaran;
+V.anggaran=function(x){var out=ag0(x);try{return out+kartuLapPx()}catch(er){return out}};
 var tm=V.tambang;
 V.tambang=function(x){var out=tm(x);try{
  out=out.replace('<div class="card" style="margin-top:16px"><h3>🗺️ Proyek / lokasi','<div class="card" id="kartuProyek" style="margin-top:16px"><h3>🗺️ Proyek / lokasi').replace('<div class="card" style="margin-top:16px"><h3>⚗️ Batch hasil','<div class="card" id="kartuBatch" style="margin-top:16px"><h3>⚗️ Batch hasil').replace('<div class="card" style="margin-top:16px"><h3>🤝 Utang-piutang','<div class="card" id="kartuHutang" style="margin-top:16px"><h3>🤝 Utang-piutang');
  return out+kartuLapPx()+kartuInspeksi()}catch(er){return out}};
+draw();
+})();
+</script>
+<script type="text/jc-app">
+/* Satu notifikasi per halaman (Menu, Profile, Neraca, Transaksi, Laporan, Pengaturan). Hanya MEMBACA data; tidak menulis apa pun. */
+(function(){
+"use strict";
+function E(){return window.EX()}
+function h(t){return String(t==null?"":t).replace(/[&<>"']/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]})}
+function rpf(n){return (n<0?"-":"")+"Rp"+Math.abs(Math.round(n)).toLocaleString("id-ID")}
+function pg(){return (location.hash||"#menu").replace("#","")}
+function hariKe(t){return Math.floor((new Date(tgl(0)+"T00:00:00Z")-new Date(t+"T00:00:00Z"))/86400000)}
+function bln(n){var d=new Date(tgl(0).slice(0,7)+"-01T00:00:00Z");d.setUTCMonth(d.getUTCMonth()-n);return d.toISOString().slice(0,7)}
+function jum(a,f){return a.reduce(function(s,x){return s+f(x)},0)}
+var BUKAN=["Tabungan","Piutang","Investasi Emas"];
+function keluar(m){return S.tx.filter(function(x){return x.tipe==="out"&&x.tgl.slice(0,7)===m&&BUKAN.indexOf(x.kat)<0&&!x.usaha}).reduce(function(s,x){return s+x.nom},0)}
+function sehat(){return window.jcDataSehat?window.jcDataSehat():null}
+function rowsProfile(){
+ var a=[],d=sehat();if(!d)return a;
+ if(S.tx.length){
+  if(d.usia==null)a.push({lvl:2,j:"Belum ada cadangan",k:"Unduh atau kirim cadangan ke Drive dari Dashboard (Kesehatan data).",t:"Cadangan"});
+  else if(d.usia>d.batas)a.push({lvl:d.usia>d.batas*2?2:1,j:"Cadangan terakhir "+d.usia+" hari lalu",k:"Batas pengingat Anda "+d.batas+" hari. Kirim cadangan baru ke Drive.",t:d.usia+" hari"});
+ }
+ if(!d.enc)a.push({lvl:1,j:"Enkripsi data belum aktif",k:"Cadangan terenkripsi (.jcx) butuh enkripsi. Aktifkan di Pengaturan, Enkripsi data.",t:"Mati"});
+ if(!d.sync)a.push({lvl:1,j:"Sinkron server belum diatur",k:"Tanpa sinkron, data hanya ada di perangkat ini dan di file cadangan.",t:"Belum"});
+ else if(d.dirty)a.push({lvl:1,j:"Sinkron menunggu terkirim",k:"Ada perubahan yang belum terkirim ke server. Periksa internet.",t:"Menunggu"});
+ if(d.cadFile&&!d.ujiCad)a.push({lvl:1,j:"Cadangan belum pernah diuji",k:"Dashboard, Kesehatan data, Uji cadangan, supaya yakin bisa dipulihkan.",t:"Uji"});
+ if(!d.pin)a.push({lvl:1,j:"PIN belum dipasang",k:"Pasang PIN di Pengaturan agar orang lain tidak bisa membuka aplikasi.",t:"Belum"});
+ return a;
+}
+function rowsAlat(){
+ var a=[],d=sehat();if(!d)return a;
+ if(!d.pin)a.push({lvl:1,j:"PIN belum dipasang",k:"Pasang PIN di kartu Keamanan di bawah.",t:"Belum"});
+ else{var bio=null;try{bio=localStorage.getItem("jc_bio")}catch(e){}if(!bio&&window.PublicKeyCredential)a.push({lvl:0,j:"Sidik jari/wajah belum aktif",k:"Aktifkan agar buka kunci PIN lebih cepat.",t:"Opsional"})}
+ if(!d.enc)a.push({lvl:1,j:"Enkripsi data belum aktif",k:"Aktifkan agar data di perangkat dan cadangan .jcx terlindungi.",t:"Mati"});
+ if(S.tx.length&&(d.usia==null||d.usia>d.batas))a.push({lvl:1,j:d.usia==null?"Belum ada cadangan":"Cadangan terakhir "+d.usia+" hari lalu",k:"Kirim cadangan dari Dashboard (Kesehatan data).",t:"Cadangan"});
+ return a;
+}
+function rowsTransaksi(){
+ var a=[],n=window.jcUlangTunda?window.jcUlangTunda():0;
+ if(n)a.push({lvl:1,j:n+" transaksi berulang menunggu persetujuan",k:"Tekan Catat atau Lewati pada kartu Transaksi berulang. Aplikasi tidak mencatat sendiri.",t:"Berulang"});
+ var ini=keluar(bln(0)),lalu=keluar(bln(1));
+ if(lalu>0&&ini>lalu)a.push({lvl:1,j:"Pengeluaran bulan ini sudah melewati bulan lalu",k:"Bulan ini "+rpf(ini)+", bulan lalu "+rpf(lalu)+" (di luar tabungan, piutang, emas, dan tambang).",t:"+"+rpf(ini-lalu)});
+ var kunci={},gd=0;S.tx.forEach(function(x){var k=[x.tgl,x.tipe,x.kat,x.nom,x.cat].join("|");if(kunci[k])gd++;else kunci[k]=1});
+ if(gd)a.push({lvl:1,j:gd+" transaksi kembar",k:"Tanggal, jenis, kategori, nominal, dan catatan sama. Periksa dengan Cek data ganda (jangan dihapus kalau memang sama-sama terjadi).",t:"Kembar"});
+ if(S.tx.length){var last=S.tx.map(function(x){return x.tgl}).sort().pop(),hr=hariKe(last);if(hr>=3)a.push({lvl:1,j:"Belum ada transaksi "+hr+" hari",k:"Terakhir tercatat "+last+". Catat transaksi yang belum dimasukkan.",t:hr+" hari"})}
+ return a;
+}
+function rowsNeraca(){
+ var a=[],N=S.neraca||[];
+ if(!N.length){a.push({lvl:1,j:"Neraca awal masih kosong",k:"Isi saldo kas, tabungan, aset, dan utang supaya Dashboard akurat.",t:"Kosong"});return a}
+ var t=function(j){return jum(N.filter(function(x){return x.jenis===j}),function(x){return +x.nilai||0})};
+ var kas=t("kas"),tab=t("tabungan"),pi=t("piutang"),as=t("aset"),ut=t("utang"),bersih=kas+tab+pi+as-ut;
+ if(bersih<0)a.push({lvl:2,j:"Kekayaan bersih negatif",k:"Utang "+rpf(ut)+" lebih besar dari seluruh aset "+rpf(kas+tab+pi+as)+".",t:rpf(bersih)});
+ else if(ut>0&&ut>kas+tab)a.push({lvl:1,j:"Utang lebih besar dari kas dan tabungan",k:"Utang "+rpf(ut)+", kas dan tabungan "+rpf(kas+tab)+".",t:"Utang"});
+ if(kas<=0)a.push({lvl:1,j:"Saldo kas & bank Rp0",k:"Periksa apakah saldo kas sudah diisi di Neraca Awal.",t:"Kas"});
+ return a;
+}
+function rowsLaporan(){
+ var a=[],b=bln(0);
+ if(!S.tx.some(function(x){return x.tgl.slice(0,7)===b}))a.push({lvl:1,j:"Bulan ini belum ada transaksi",k:"Laporan bulan berjalan masih kosong. Catat transaksi di Transaksi Harian.",t:"Kosong"});
+ var e=E(),tt=S.tx.filter(function(x){return x.usaha==="tambang"&&x.tj});
+ if(e.proyek.length&&tt.some(function(x){return !e.px[x.id]}))a.push({lvl:0,j:tt.filter(function(x){return !e.px[x.id]}).length+" catatan tambang belum diberi proyek",k:"Masih masuk total tambang, tetapi tidak terhitung di Laporan per proyek tertentu.",t:"Tanpa proyek"});
+ return a;
+}
+function rowsMenu(){
+ var a=[];
+ [["Profile",rowsProfile,"Data dan cadangan"],["Transaksi Harian",rowsTransaksi,"Transaksi"],["Neraca Awal",rowsNeraca,"Neraca"],["Usaha Tambang",function(){return window.jcNotifTambang?window.jcNotifTambang().filter(function(x){return x.lvl>=1}):[]},"Tambang"]].forEach(function(p){
+  var r=[];try{r=p[1]().filter(function(x){return x.lvl>=1})}catch(e){}
+  if(r.length)a.push({lvl:Math.max.apply(null,r.map(function(x){return x.lvl})),j:p[0]+": "+r.length+" hal perlu dicek",k:r.slice(0,3).map(function(x){return x.j}).join("; ")+(r.length>3?"; dan lainnya":"")+".",t:p[2]})});
+ return a;
+}
+var NAMA={menu:"menu",profile:"profil",neraca:"neraca",transaksi:"transaksi",laporan:"laporan",alat:"pengaturan"};
+var FN={menu:rowsMenu,profile:rowsProfile,neraca:rowsNeraca,transaksi:rowsTransaksi,laporan:rowsLaporan,alat:rowsAlat};
+window.jcNamaNotif=function(){var n=NAMA[pg()];return n?"🔔 Notifikasi "+n:"🔔 Notifikasi"};
+function kartu(p){
+ var r=[];try{r=FN[p]()}catch(e){r=[]}
+ var lv=r.reduce(function(m,x){return Math.max(m,x.lvl)},0);
+ var warna=lv>=2?"var(--red)":lv===1?"var(--gold)":"var(--pos)";
+ var jd=!r.length?"✅ Tidak ada yang perlu diperhatikan":lv>=2?"⚠️ Perlu perhatian":"🔔 Ada yang perlu dicek";
+ return '<div class="card" id="notifHal" style="margin-bottom:16px;border-top-color:'+warna+'"><h3>'+jd+'</h3>'+
+  r.sort(function(x,y){return y.lvl-x.lvl}).map(function(x){return '<div class="row"><div class="l"><b>'+h(x.j)+'</b><span class="'+(x.lvl>=2?"neg":x.lvl===1?"":"pos")+'"'+(x.lvl===1?' style="color:var(--em)"':'')+'><b>'+h(x.t)+'</b></span></div><div class="k">'+h(x.k)+'</div></div>'}).join("")+'</div>';
+}
+function sisip(html,k){
+ var m=html.match(/<div class="top">[\s\S]*?<\/a><\/div>/);
+ if(m){var i=html.indexOf(m[0])+m[0].length;return html.slice(0,i)+k+html.slice(i)}
+ return k+html;
+}
+Object.keys(FN).forEach(function(p){
+ var v0=V[p];if(typeof v0!=="function")return;
+ V[p]=function(x){var out=v0(x);try{return sisip(out,kartu(p))}catch(e){return out}};
+});
+/* Anggaran: laporan per proyek ikut tampil di halaman ini */
 draw();
 })();
 </script>
