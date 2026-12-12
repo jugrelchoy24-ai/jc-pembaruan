@@ -3488,7 +3488,7 @@ var dik=null;try{if(window.claude&&claude.use)claude.use("dictation").then(funct
 function katOpt(c){return KAT.filter(function(k){return k!=="Piutang"&&k!=="Tabungan"&&k!=="Investasi Emas"}).concat(["Gaji","Usaha Lain"]).map(function(k){return '<option'+(k===c?' selected':'')+'>'+k+'</option>'}).join("")}
 function kartuSuara(){
  var r=sv.res;
- return '<div id="suaraKartu"><form id="svForm" style="display:flex;gap:6px;align-items:center;flex-wrap:wrap"><input id="svTxt" name="t" aria-label="Kalimat" maxlength="160" value="'+esc(sv.txt)+'" placeholder="bensin 30 ribu" style="flex:1 1 140px;min-width:0"><button class="btn sm" type="submit">Baca</button>'+'<button class="btn line sm" type="button" data-sv="mic" hidden style="display:none" tabindex="-1" aria-hidden="true">'+(sv.dengar?'⏹ Berhenti':'🎤 Bicara')+'</button>'+'<button type="button" id="svTahan" data-sv="tahan" class="btn'+(sv.dengar&&sv.tahan?'':' line')+'" aria-pressed="'+(sv.dengar&&sv.tahan?'true':'false')+'" style="flex:0 0 auto;padding:8px 12px;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none">'+(sv.dengar&&sv.tahan?'🔴 Lepas':'🎙 Tahan')+'</button>'+'</form><div class="k" style="font-size:.74rem;margin:6px 0 0">Contoh: “keluar makan lima puluh ribu”. Hasil dicek dulu sebelum disimpan.</div>'+
+ return '<div id="suaraKartu"><form id="svForm" style="display:flex;gap:6px;align-items:center;flex-wrap:wrap"><input id="svTxt" name="t" aria-label="Kalimat" maxlength="160" value="'+esc(sv.txt)+'" placeholder="bensin 30 ribu" style="flex:1 1 140px;min-width:0"><button class="btn sm" type="submit">Baca</button>'+'<button class="btn line sm" type="button" data-sv="mic" hidden style="display:none" tabindex="-1" aria-hidden="true">'+(sv.dengar?'⏹ Berhenti':'🎤 Bicara')+'</button>'+'</form><div class="k" style="font-size:.74rem;margin:6px 0 0">Contoh: “keluar makan lima puluh ribu”. Hasil dicek dulu sebelum disimpan.</div>'+
  (sv.msg?'<p class="k" role="status" style="margin:8px 0 0">'+esc(sv.msg)+'</p>':'')+
  (r?'<form id="svOk" class="form" style="margin-top:10px;display:flex;gap:8px;flex-wrap:wrap;align-items:end"><label>Tanggal<input name="tgl" type="date" value="'+esc(r.tgl)+'" required></label><label>Jenis<select name="tipe"><option value="out"'+(r.tipe==="out"?' selected':'')+'>Pengeluaran</option><option value="in"'+(r.tipe==="in"?' selected':'')+'>Pemasukan</option></select></label><label>Kategori<select name="kat">'+katOpt(r.kat)+'</select></label><label>Nominal (Rp)<input name="nom" type="number" min="1" required value="'+(r.nom||"")+'"></label><label style="flex:1 1 160px">Catatan<input name="cat" maxlength="120" value="'+esc(r.cat)+'"></label><button class="btn sm" type="submit">Simpan transaksi</button><button class="btn line sm" type="button" data-sv="batal">Batal</button></form>':'')+'</div>';
 }
@@ -3527,24 +3527,6 @@ document.addEventListener("click",function(ev){
  }
 });
 
-(function(){
- var t0=0;
- document.addEventListener("pointerdown",function(ev){
-  var b=ev.target.closest&&ev.target.closest("#svTahan");if(!b||ev.button>0)return;
-  ev.preventDefault();if(sv.dengar)return;
-  sv.tahan=true;t0=Date.now();var m=document.querySelector('[data-sv="mic"]');if(m)m.click();
- },true);
- function lepas(){
-  if(!sv.tahan)return;sv.tahan=false;
-  var m=document.querySelector('[data-sv="mic"]');
-  var cepat=Date.now()-t0<600,sebelum=sv.txt;
-  if(sv.dengar&&m)m.click();
-  if(cepat){setTimeout(function(){if(sv.txt===sebelum&&!sv.dengar){sv.msg="Terlalu singkat. Tahan tombol sambil bicara, lepas setelah selesai.";draw()}},900)}
- }
- document.addEventListener("pointerup",lepas,true);
- document.addEventListener("pointercancel",lepas,true);
- document.addEventListener("contextmenu",function(ev){if(ev.target.closest&&ev.target.closest("#svTahan"))ev.preventDefault()},true);
-})();
 
 /* ---------- Foto nota ---------- */
 var nt={msg:""};
