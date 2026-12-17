@@ -484,11 +484,12 @@ V.dashboard=function(h){
  '<div class="card"><h3>Pengeluaran per kategori bulan ini</h3>'+KAT.map(function(k){return '<div class="row"><div class="l"><span>'+k+'</span><b>'+rp(h.kat[k])+'</b></div><div class="bar"><i class="w" style="width:'+h.kat[k]/tk*100+'%"></i></div></div>'}).join("")+[["Usaha tambang (modal, perawatan)",h.luar.tambang],["Pembelian aset",h.luar.aset],["Lain-lain",h.luar.lain]].filter(function(r){return r[1]>0}).map(function(r){return '<div class="row"><div class="l"><span>'+r[0]+'</span><b>'+rp(r[1])+'</b></div><div class="bar"><i class="w" style="width:'+Math.min(100,r[1]/Math.max(tk,r[1])*100)+'%"></i></div></div>'}).join("")+'<div class="k" style="margin-top:8px">Jumlah semua baris = Pengeluaran bulan ini ('+rp(h.outB)+').</div></div></div>'+
  '<div class="grid" style="margin-top:16px">'+stat("Laba Usaha Tambang",rp(h.laba),h.laba>=0?"pos":"neg")+stat("Nilai Crypto",rp(h.krip))+stat("Nilai Emas",rp(h.emasNilai))+stat("Aset lain",rp(h.aset+h.asetTx))+stat("Utang",rp(h.utang),"neg")+'</div>'+
  '<div class="grid" style="margin-top:16px">'+stat("Tabungan terkumpul",rp(h.tab),"pos")+stat("Piutang belum kembali",rp(h.piu))+stat("Aset tambang",rp(h.tmAset))+'</div><p class="k" style="margin-top:8px">Uang yang dicatat sebagai Tabungan atau Piutang tidak hilang: keduanya dihitung sebagai aset di Kekayaan bersih. Catat Pemasukan dengan kategori yang sama untuk menarik tabungan atau saat piutang dilunasi. Kategori Aset: Pengeluaran = beli aset, Pemasukan = jual aset.</p>'};
+var KOIN_POP=["BTC","ETH","BNB","SOL","XRP","ADA","DOGE","TRX","TON","AVAX","DOT","LINK","LTC","SHIB","USDT","USDC","BCH","XLM","ATOM","NEAR","APT","ARB","OP","PEPE","SUI"];
 V.kripto=function(h){
  var pl=h.krip-h.kripModal;
  return head("Trading Crypto","Pantau posisi koin Anda. Perbarui harga kini untuk melihat untung rugi.")+
  '<div class="grid" style="margin-bottom:16px">'+stat("Modal",rp(h.kripModal))+stat("Nilai sekarang",rp(h.krip))+stat("Untung / rugi",rp(pl),pl>=0?"pos":"neg")+'</div>'+
- '<div class="card"><form class="form" data-f="kripto"><label>Koin<input name="koin" required placeholder="BTC"></label><label>Jumlah<input name="qty" type="number" step="any" min="0" required></label><label>Harga beli (Rp)<input name="beli" type="number" min="0" required></label><label>Harga kini (Rp)<input name="kini" type="number" min="0" required></label><button class="btn">Tambah posisi</button></form>'+
+ '<div class="card"><form class="form" data-f="kripto"><label>Koin<select data-kpil aria-label="Pilih koin"><option value="">✍️ Manual</option>'+KOIN_POP.map(function(c){return '<option>'+c+'</option>'}).join("")+'</select><input name="koin" required placeholder="Kode koin, mis. SOL" maxlength="12" style="margin-top:6px"></label><label>Jumlah<input name="qty" type="number" step="any" min="0" required></label><label>Harga beli (Rp)<input name="beli" type="number" min="0" required></label><label>Harga kini (Rp)<input name="kini" type="number" min="0" required></label><button class="btn">Tambah posisi</button></form>'+
  (S.kripto.length?'<div class="scroll"><table class="tbl"><tr><th>Koin</th><th>Jumlah</th><th>Harga beli</th><th>Harga kini</th><th class="r">Untung / rugi</th><th></th></tr>'+S.kripto.map(function(x){var p=x.qty*(x.kini-x.beli);return '<tr><td><b>'+esc(x.koin)+'</b></td><td>'+x.qty+'</td><td>'+rp(x.beli)+'</td><td><input type="number" style="width:140px;padding:6px 10px" value="'+x.kini+'" data-kini="'+x.id+'" aria-label="Harga kini"></td><td class="r '+(p>=0?"pos":"neg")+'">'+rp(p)+'</td><td class="r"><button class="x" aria-label="Hapus" data-del="kripto:'+x.id+'">✕</button></td></tr>'}).join("")+'</table></div>':empty("Belum ada posisi crypto."))+'</div>'};
 V.anggaran=function(h){
  var EM="Investasi Emas",UM=KAT.filter(function(k){return k!==EM}),tot=sum(UM,function(k){return S.ang[k]||0}),pk=sum(UM,function(k){return h.kat[k]||0}),eb=S.ang[EM]||0,eu=h.kat[EM]||0;
@@ -3036,7 +3037,7 @@ document.addEventListener("change",function(e){
 (function(){
 "use strict";
 function E(){var e=S.ext;if(!e||typeof e!=="object"){e=S.ext={}}
- e.set=e.set||{};e.hargaEmas=e.hargaEmas||[];e.alarm=e.alarm||[];e.proyek=e.proyek||[];e.px=e.px||{};e.batch=e.batch||[];e.hutang=e.hutang||[];e.log=e.log||[];e.nw=e.nw||{};e.ack=e.ack||{};return e}
+ e.set=e.set||{};e.hargaEmas=e.hargaEmas||[];e.alarm=e.alarm||[];e.hargaKoin=e.hargaKoin||{};e.proyek=e.proyek||[];e.px=e.px||{};e.batch=e.batch||[];e.hutang=e.hutang||[];e.log=e.log||[];e.nw=e.nw||{};e.ack=e.ack||{};return e}
 window.EX=E;
 function nowIso(){return new Date().toISOString()}
 function fmtT(t){try{return new Date(t).toLocaleString("id-ID",{day:"2-digit",month:"short",hour:"2-digit",minute:"2-digit"})}catch(e){return t}}
@@ -3314,31 +3315,99 @@ function garis(pts,w,h,fmt){
  return '<svg viewBox="0 0 '+w+' '+h+'" role="img" aria-label="Grafik '+esc(pts[0].l)+' sampai '+esc(pts[pts.length-1].l)+', dari '+esc(fmt(pts[0].v))+' ke '+esc(fmt(pts[pts.length-1].v))+'" style="width:100%;height:auto;max-height:200px"><path d="'+d+'" fill="none" stroke="#D4A017" stroke-width="2.5" stroke-linejoin="round"/>'+xy.map(function(q){return '<circle cx="'+P(q[0])+'" cy="'+P(q[1])+'" r="3" fill="#F2CE5B"/>'}).join("")+'<text x="'+px+'" y="'+(h-1)+'" font-size="10" fill="currentColor" opacity=".7">'+esc(pts[0].l)+'</text><text x="'+(w-px)+'" y="'+(h-1)+'" font-size="10" text-anchor="end" fill="currentColor" opacity=".7">'+esc(pts[pts.length-1].l)+'</text><text x="'+px+'" y="10" font-size="10" fill="currentColor" opacity=".7">'+esc(fmt(mx))+'</text></svg>';
 }
 
+/* ---------- harga otomatis (hanya ditampilkan, tidak mengubah data Anda) ---------- */
+var KID={BTC:"bitcoin",ETH:"ethereum",BNB:"binancecoin",SOL:"solana",XRP:"ripple",ADA:"cardano",DOGE:"dogecoin",TRX:"tron",TON:"the-open-network",AVAX:"avalanche-2",DOT:"polkadot",LINK:"chainlink",LTC:"litecoin",SHIB:"shiba-inu",USDT:"tether",USDC:"usd-coin",BCH:"bitcoin-cash",XLM:"stellar",ATOM:"cosmos",NEAR:"near",APT:"aptos",ARB:"arbitrum",OP:"optimism",PEPE:"pepe",SUI:"sui"};
+function LV(){try{var o=JSON.parse(localStorage.getItem("jc_live")||"{}");o.h=o.h||{};o.id=o.id||{};return o}catch(e){return{h:{},id:{}}}}
+function LVs(o){try{localStorage.setItem("jc_live",JSON.stringify(o))}catch(e){}}
+function autoOn(){return LV().on!==false}
+function liveP(c){if(!autoOn())return 0;var x=LV().h[String(c).toUpperCase()];return x&&x.p>0?x.p:0}
+var sibuk=false,galat="";
+function jam(t){return new Date(t).toLocaleTimeString("id-ID",{hour:"2-digit",minute:"2-digit"})}
+function infoAuto(){
+ var o=LV(),on=o.on!==false,st;
+ if(!on)st='<b>Mati</b>';else if(!navigator.onLine)st='<b>Menunggu internet</b>';else if(galat)st='<b class="neg">Gagal mengambil harga</b> ('+esc(galat)+')';else if(o.t)st='<b>Aktif</b> · diperbarui '+jam(o.t);else st='<b>Aktif</b> · menunggu harga pertama';
+ var nb=(typeof Notification!=="undefined"&&Notification.permission==="default")?' <button class="btn line sm" data-auto="notif" type="button">🔔 Izinkan notifikasi HP</button>':'';
+ return '<div id="autoHarga" class="k" style="margin:0 0 10px;display:flex;flex-wrap:wrap;gap:8px;align-items:center"><span>📡 Harga otomatis: '+st+'</span><button class="btn line sm" data-auto="now" type="button">Perbarui sekarang</button><button class="btn line sm" data-auto="tog" type="button">'+(on?"Matikan":"Aktifkan")+'</button>'+nb+'</div>'
+}
+function pasangInfo(){var el=document.getElementById("autoHarga");if(!el)return;var t=document.createElement("div");t.innerHTML=infoAuto();el.replaceWith(t.firstChild)}
+function jf(u){var c=window.AbortController?new AbortController():null,t=setTimeout(function(){c&&c.abort()},12000);return fetch(u,c?{signal:c.signal}:{}).then(function(r){clearTimeout(t);if(!r.ok)throw new Error("HTTP "+r.status);return r.json()})}
+function simbolAuto(){var m={};S.kripto.forEach(function(k){var u=String(k.koin||"").toUpperCase();if(/^[A-Z0-9]{1,12}$/.test(u))m[u]=1});E().alarm.forEach(function(a){if(a.j!=="emas"){var u=String(a.j).toUpperCase();if(/^[A-Z0-9]{1,12}$/.test(u))m[u]=1}});return Object.keys(m)}
+function ambilHarga(paksa){
+ var o=LV();if(o.on===false&&!paksa)return;
+ if(!navigator.onLine){pasangInfo();return}
+ if(sibuk)return;var sy=simbolAuto();if(!sy.length)return;sibuk=true;
+ var cari=sy.filter(function(c){return !KID[c]&&!o.id[c]}).slice(0,4);
+ var p0=cari.reduce(function(pr,c){return pr.then(function(){return jf("https://api.coingecko.com/api/v3/search?query="+encodeURIComponent(c)).then(function(d){var l=(d.coins||[]).filter(function(x){return String(x.symbol).toUpperCase()===c}).sort(function(a,b){return (a.market_cap_rank||1e9)-(b.market_cap_rank||1e9)});if(l[0]){var z=LV();z.id[c]=l[0].id;LVs(z)}}).catch(function(){})})},Promise.resolve());
+ p0.then(function(){
+  var z=LV(),map={};sy.forEach(function(c){var id=KID[c]||z.id[c];if(id)map[id]=c});var ids=Object.keys(map);if(!ids.length)throw new Error("koin tidak dikenal");
+  return jf("https://api.coingecko.com/api/v3/simple/price?vs_currencies=idr&ids="+ids.map(encodeURIComponent).join(",")).then(function(d){
+   var n=LV(),got=0;ids.forEach(function(id){var v=d&&d[id]&&+d[id].idr;if(v>0){n.h[map[id]]={p:Math.round(v),t:Date.now()};got++}});
+   if(!got)throw new Error("harga kosong");n.t=Date.now();LVs(n);galat=""});
+ }).catch(function(er){galat=String(er&&er.message||"jaringan").slice(0,40)}).then(function(){sibuk=false;setelahAmbil()});
+}
+function setelahAmbil(){
+ var a=document.activeElement,edit=a&&/^(INPUT|SELECT|TEXTAREA)$/.test(a.tagName)&&document.getElementById("v")&&document.getElementById("v").contains(a);
+ if(location.hash==="#kripto"&&!edit){draw()}else{pasangInfo();var b=document.getElementById("alarmBar");if(b)b.remove();bannerAlarm()}
+ kabarkan();
+}
+function kabarkan(){
+ try{
+  var e=E(),nt;try{nt=JSON.parse(localStorage.getItem("jc_live_n")||"{}")}catch(x){nt={}}var ch=false;
+  e.alarm.forEach(function(a){if(a.j==="emas"||!kena(a)||nt[a.id]===tgl(0))return;nt[a.id]=tgl(0);ch=true;
+   var tx=a.j+(a.arah==="atas"?" naik ke ":" turun ke ")+rp(harga(a))+" (batas "+rp(a.h)+")";
+   if(typeof Notification!=="undefined"&&Notification.permission==="granted"){
+    if(navigator.serviceWorker&&navigator.serviceWorker.ready){navigator.serviceWorker.ready.then(function(r){r.showNotification("🔔 Alarm harga J^C",{body:tx,icon:"icons/icon-192-v2.png",tag:"jcalarm"+a.id})}).catch(function(){try{new Notification("🔔 Alarm harga J^C",{body:tx})}catch(x){}})}
+    else{try{new Notification("🔔 Alarm harga J^C",{body:tx})}catch(x){}}
+   }});
+  if(ch)localStorage.setItem("jc_live_n",JSON.stringify(nt));
+ }catch(er){}
+}
+document.addEventListener("click",function(ev){
+ var b=ev.target.closest&&ev.target.closest("[data-auto]");if(!b)return;var k=b.dataset.auto;
+ if(k==="now"){galat="";ambilHarga(true);pasangInfo()}
+ if(k==="tog"){var o=LV();o.on=o.on===false;LVs(o);draw();if(o.on)ambilHarga(true)}
+ if(k==="notif"&&typeof Notification!=="undefined"){Notification.requestPermission().then(function(){pasangInfo()})}
+});
+window.addEventListener("online",function(){galat="";ambilHarga(false)});
+window.addEventListener("offline",pasangInfo);
+document.addEventListener("visibilitychange",function(){if(!document.hidden)ambilHarga(false)});
+setInterval(function(){if(!document.hidden)ambilHarga(false)},300000);
+setTimeout(function(){ambilHarga(false)},4000);
 /* ---------- alarm harga ---------- */
 function harga(a){
  if(a.j==="emas")return +(S.profil&&S.profil.emasKini)||0;
- var k=S.kripto.filter(function(x){return String(x.koin).toUpperCase()===String(a.j).toUpperCase()})[0];return k?(+k.kini||0):0;
+ var lv=liveP(a.j);if(lv>0)return lv;var k=S.kripto.filter(function(x){return String(x.koin).toUpperCase()===String(a.j).toUpperCase()})[0];if(k)return +k.kini||0;var hk=E().hargaKoin||{};return +hk[String(a.j).toUpperCase()]||0;
 }
 function kena(a){var v=harga(a);return v>0&&(a.arah==="atas"?v>=a.h:v<=a.h)}
+function adaPos(c){return S.kripto.some(function(x){return String(x.koin).toUpperCase()===String(c).toUpperCase()})}
 function kartuAlarm(j){
  var e=E(),l=e.alarm.filter(function(a){return j==="emas"?a.j==="emas":a.j!=="emas"}),opt="";
- if(j!=="emas")opt='<label>Koin<select name="j">'+S.kripto.map(function(k){return '<option>'+esc(String(k.koin).toUpperCase())+'</option>'}).join("")+'</select></label>';
- return '<div class="card" style="margin-bottom:16px"><h3>🔔 Alarm harga</h3><p class="k" style="margin:0 0 8px">Pengingat memakai harga yang Anda isi sendiri di halaman ini. Aplikasi tidak mengambil harga pasar langsung, jadi alarm baru menyala setelah Anda memperbarui harga.</p>'+
- (j!=="emas"&&!S.kripto.length?'<p class="k">Tambah aset crypto dulu supaya bisa memasang alarm.</p>':
- '<form class="form" data-alarm="'+j+'" style="display:flex;flex-wrap:wrap;gap:8px;align-items:end">'+opt+'<label>Bila harga<select name="arah"><option value="atas">naik ke atau di atas</option><option value="bawah">turun ke atau di bawah</option></select></label><label>Harga (Rp)<input name="h" type="number" min="1" required></label><button class="btn sm" type="submit">Pasang alarm</button></form>')+
- (l.length?'<div class="scroll" style="margin-top:8px"><table class="tbl"><tr><th>Aset</th><th>Kondisi</th><th class="r">Harga sekarang</th><th>Status</th><th></th></tr>'+l.map(function(a){var v=harga(a);return '<tr><td>'+esc(a.j==="emas"?"Emas /g":a.j)+'</td><td>'+(a.arah==="atas"?"≥ ":"≤ ")+rp(a.h)+'</td><td class="r">'+(v>0?rp(v):"belum diisi")+'</td><td><span class="'+(kena(a)?"neg":"k")+'">'+(kena(a)?"Tercapai":"Menunggu")+'</span></td><td class="r"><button class="x" aria-label="Hapus alarm" data-alarmdel="'+esc(a.id)+'">✕</button></td></tr>'}).join("")+'</table></div>':"")+'</div>';
+ if(j!=="emas"){var mine=[],seen={};S.kripto.forEach(function(k){var u=String(k.koin).toUpperCase();if(u&&!seen[u]){seen[u]=1;mine.push(u)}});
+  var lain=(window.KOIN_POP||[]).filter(function(c){return !seen[c]});
+  opt='<label>Koin<select name="j" data-alj>'+(mine.length?'<optgroup label="Koin Anda">'+mine.map(function(c){return '<option>'+esc(c)+'</option>'}).join("")+'</optgroup>':'')+'<optgroup label="Koin lain">'+lain.map(function(c){return '<option>'+c+'</option>'}).join("")+'</optgroup><option value="__manual">✍️ Manual (ketik sendiri)</option></select></label><label id="alJm" style="display:none">Kode koin<input name="jm" maxlength="12" placeholder="mis. PEPE"></label>'}
+ return '<div class="card" style="margin-bottom:16px"><h3>🔔 Alarm harga</h3><p class="k" style="margin:0 0 8px">'+(j!=="emas"?'Harga diambil otomatis dari CoinGecko (Rupiah) saat aplikasi terbuka dan terhubung internet, khusus untuk alarm. Harga kini pada posisi Anda tidak diubah. Jika harga otomatis belum ada, alarm memakai harga yang Anda isi sendiri.':'Pengingat memakai harga yang Anda isi sendiri di halaman ini. Aplikasi tidak mengambil harga emas langsung, jadi alarm baru menyala setelah Anda memperbarui harga.')+'</p>'+(j!=="emas"?infoAuto():'')+
+ ('<form class="form" data-alarm="'+j+'" style="display:flex;flex-wrap:wrap;gap:8px;align-items:end">'+opt+'<label>Bila harga<select name="arah"><option value="atas">naik ke atau di atas</option><option value="bawah">turun ke atau di bawah</option></select></label><label>Harga (Rp)<input name="h" type="number" min="1" required></label><button class="btn sm" type="submit">Pasang alarm</button></form>')+
+ (l.length?'<div class="scroll" style="margin-top:8px"><table class="tbl"><tr><th>Aset</th><th>Kondisi</th><th class="r">Harga sekarang</th><th>Status</th><th></th></tr>'+l.map(function(a){var v=harga(a);return '<tr><td>'+esc(a.j==="emas"?"Emas /g":a.j)+'</td><td>'+(a.arah==="atas"?"≥ ":"≤ ")+rp(a.h)+'</td><td class="r">'+(a.j!=="emas"&&!adaPos(a.j)?'<input type="number" min="0" value="'+(v>0?v:"")+'" placeholder="isi harga" data-hk="'+esc(String(a.j).toUpperCase())+'" aria-label="Harga sekarang '+esc(a.j)+'" style="width:130px;padding:6px 10px">':(v>0?rp(v):"belum diisi"))+'</td><td><span class="'+(kena(a)?"neg":"k")+'">'+(kena(a)?"Tercapai":"Menunggu")+'</span></td><td class="r"><button class="x" aria-label="Hapus alarm" data-alarmdel="'+esc(a.id)+'">✕</button></td></tr>'}).join("")+'</table></div>':"")+'</div>';
 }
 document.addEventListener("submit",function(ev){
  var f=ev.target.closest&&ev.target.closest("[data-alarm]");if(!f)return;
  ev.preventDefault();ev.stopImmediatePropagation();
  var d=Object.fromEntries(new FormData(f)),j=f.dataset.alarm,h=+d.h;if(!(h>0))return;
- E().alarm.push({id:uid(),j:j==="emas"?"emas":String(d.j||""),arah:d.arah==="bawah"?"bawah":"atas",h:Math.round(h)});save();draw();
+ var nk=j==="emas"?"emas":String(d.j==="__manual"?(d.jm||""):(d.j||"")).trim().toUpperCase();
+ if(j!=="emas"&&!/^[A-Z0-9]{1,12}$/.test(nk)){var jm=f.querySelector('[name="jm"]');if(jm){jm.focus();jm.setCustomValidity&&jm.setCustomValidity("Kode koin hanya huruf/angka, maks 12.");jm.reportValidity&&jm.reportValidity();jm.setCustomValidity&&jm.setCustomValidity("")}return}
+ E().alarm.push({id:uid(),j:nk,arah:d.arah==="bawah"?"bawah":"atas",h:Math.round(h)});save();draw();
 },true);
 document.addEventListener("click",function(ev){
  var b=ev.target.closest&&ev.target.closest("[data-alarmdel],[data-ack]");if(!b)return;
  var e=E();
  if(b.dataset.alarmdel){e.alarm=e.alarm.filter(function(a){return a.id!==b.dataset.alarmdel});save();draw()}
  if(b.dataset.ack){e.ack[b.dataset.ack]=tgl(0);save();draw()}
+});
+document.addEventListener("change",function(ev){
+ var t=ev.target;if(!t||!t.matches)return;
+ if(t.matches("[data-alj]")){var l=document.getElementById("alJm");if(l){l.style.display=t.value==="__manual"?"":"none";if(t.value==="__manual"){var i=l.querySelector("input");i&&i.focus()}}}
+ if(t.matches("[data-hk]")){var e=E();e.hargaKoin=e.hargaKoin||{};var v=Math.round(+t.value);if(v>0)e.hargaKoin[t.dataset.hk]=v;else delete e.hargaKoin[t.dataset.hk];save();draw()}
+ if(t.matches("[data-kpil]")){var f=t.closest("form"),i=f&&f.querySelector('[name="koin"]');if(i){if(t.value){i.value=t.value;i.style.display="none"}else{i.value="";i.style.display="";i.focus()}}}
 });
 function bannerAlarm(){
  var e=E(),v=document.getElementById("v");if(!v||document.getElementById("alarmBar"))return;
@@ -3488,7 +3557,7 @@ var dik=null;try{if(window.claude&&claude.use)claude.use("dictation").then(funct
 function katOpt(c){return KAT.filter(function(k){return k!=="Piutang"&&k!=="Tabungan"&&k!=="Investasi Emas"}).concat(["Gaji","Usaha Lain"]).map(function(k){return '<option'+(k===c?' selected':'')+'>'+k+'</option>'}).join("")}
 function kartuSuara(){
  var r=sv.res;
- return '<div id="suaraKartu"><form id="svForm" style="display:flex;gap:6px;align-items:center;flex-wrap:wrap"><input id="svTxt" name="t" aria-label="Kalimat" maxlength="160" value="'+esc(sv.txt)+'" placeholder="bensin 30 ribu" style="flex:1 1 140px;min-width:0"><button class="btn sm" type="submit">Baca</button>'+'<button class="btn line sm" type="button" data-sv="mic" hidden style="display:none" tabindex="-1" aria-hidden="true">'+(sv.dengar?'⏹ Berhenti':'🎤 Bicara')+'</button>'+'</form><div class="k" style="font-size:.74rem;margin:6px 0 0">Contoh: “keluar makan lima puluh ribu”. Hasil dicek dulu sebelum disimpan.</div>'+
+ return '<div id="suaraKartu"><form id="svForm" style="display:flex;gap:6px;align-items:center;flex-wrap:wrap"><input id="svTxt" name="t" aria-label="Kalimat" maxlength="160" value="'+esc(sv.txt)+'" placeholder="bensin 30 ribu" style="flex:1 1 140px;min-width:0"><button class="btn sm" type="submit">Baca</button>'+'<button class="btn line sm" type="button" data-sv="mic" hidden style="display:none" tabindex="-1" aria-hidden="true">'+(sv.dengar?'⏹ Berhenti':'🎤 Bicara')+'</button>'+'<button type="button" id="svTahan" data-sv="tahan" class="btn'+(sv.dengar&&sv.tahan?'':' line')+'" aria-pressed="'+(sv.dengar&&sv.tahan?'true':'false')+'" style="flex:0 0 auto;padding:8px 12px;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none">'+(sv.dengar&&sv.tahan?'🔴 Lepas':'🎙 Tahan')+'</button>'+'</form><div class="k" style="font-size:.74rem;margin:6px 0 0">Contoh: “keluar makan lima puluh ribu”. Hasil dicek dulu sebelum disimpan.</div>'+
  (sv.msg?'<p class="k" role="status" style="margin:8px 0 0">'+esc(sv.msg)+'</p>':'')+
  (r?'<form id="svOk" class="form" style="margin-top:10px;display:flex;gap:8px;flex-wrap:wrap;align-items:end"><label>Tanggal<input name="tgl" type="date" value="'+esc(r.tgl)+'" required></label><label>Jenis<select name="tipe"><option value="out"'+(r.tipe==="out"?' selected':'')+'>Pengeluaran</option><option value="in"'+(r.tipe==="in"?' selected':'')+'>Pemasukan</option></select></label><label>Kategori<select name="kat">'+katOpt(r.kat)+'</select></label><label>Nominal (Rp)<input name="nom" type="number" min="1" required value="'+(r.nom||"")+'"></label><label style="flex:1 1 160px">Catatan<input name="cat" maxlength="120" value="'+esc(r.cat)+'"></label><button class="btn sm" type="submit">Simpan transaksi</button><button class="btn line sm" type="button" data-sv="batal">Batal</button></form>':'')+'</div>';
 }
@@ -3527,6 +3596,24 @@ document.addEventListener("click",function(ev){
  }
 });
 
+(function(){
+ var t0=0;
+ document.addEventListener("pointerdown",function(ev){
+  var b=ev.target.closest&&ev.target.closest("#svTahan");if(!b||ev.button>0)return;
+  ev.preventDefault();if(sv.dengar)return;
+  sv.tahan=true;t0=Date.now();var m=document.querySelector('[data-sv="mic"]');if(m)m.click();
+ },true);
+ function lepas(){
+  if(!sv.tahan)return;sv.tahan=false;
+  var m=document.querySelector('[data-sv="mic"]');
+  var cepat=Date.now()-t0<600,sebelum=sv.txt;
+  if(sv.dengar&&m)m.click();
+  if(cepat){setTimeout(function(){if(sv.txt===sebelum&&!sv.dengar){sv.msg="Terlalu singkat. Tahan tombol sambil bicara, lepas setelah selesai.";draw()}},900)}
+ }
+ document.addEventListener("pointerup",lepas,true);
+ document.addEventListener("pointercancel",lepas,true);
+ document.addEventListener("contextmenu",function(ev){if(ev.target.closest&&ev.target.closest("#svTahan"))ev.preventDefault()},true);
+})();
 
 /* ---------- Foto nota ---------- */
 var nt={msg:""};
