@@ -3432,10 +3432,22 @@ document.addEventListener("change",function(ev){
 });
 function bannerAlarm(){
  var e=E(),v=document.getElementById("v");if(!v||document.getElementById("alarmBar"))return;
- var k=alarmSemua().filter(function(a){return kena(a)&&e.ack[a.id]!==tgl(0)});if(!k.length)return;
+ var k=alarmSemua().filter(function(a){return kena(a)&&e.ack[a.id]!==tgl(0)});
+ var hs=location.hash||"",kr=hs==="#kripto";
+ if(hs==="#tambang")k=k.filter(function(a){return a.j==="emas"});
+ if(!k.length)return;
  var t=v.querySelector(".top");if(!t)return;
- t.insertAdjacentHTML("afterend",'<div class="alarmbar" id="alarmBar" role="alert">'+k.map(function(a){var n=a.j==="emas"?"Emas":a.j;return '<div style="display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap"><span>🔔 <b>'+(a.plan?esc(a.plan)+' tercapai: ':'')+esc(n)+'</b> '+(a.arah==="atas"?"naik ke ":"turun ke ")+rpd(harga(a))+' ('+(a.plan?'target ':'batas ')+rpd(a.h)+')</span><button class="btn line sm" data-ack="'+esc(a.id)+'">Tutup hari ini</button></div>'}).join("")+'</div>');
+ var buka=true;try{buka=localStorage.getItem("jc_alarm_fold")!=="0"}catch(er){}
+ var rows=k.map(function(a){var n=a.j==="emas"?"Emas":a.j;return '<div style="display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap"><span>🔔 <b>'+(a.plan?esc(a.plan)+' tercapai: ':'')+esc(n)+'</b> '+(a.arah==="atas"?"naik ke ":"turun ke ")+rpd(harga(a))+' ('+(a.plan?'target ':'batas ')+rpd(a.h)+')</span><button class="btn line sm" data-ack="'+esc(a.id)+'">Tutup hari ini</button></div>'}).join("");
+ t.insertAdjacentHTML("afterend",kr?'<div class="alarmbar" id="alarmBar" role="alert"><button type="button" data-alfold aria-expanded="'+buka+'" style="background:none;border:0;font:inherit;font-weight:700;width:100%;text-align:left;cursor:pointer;color:inherit;padding:4px 0;min-height:36px;display:flex;justify-content:space-between;align-items:center;gap:8px"><span>🔔 Alarm harga tercapai · '+k.length+'</span><span data-alpanah>'+(buka?"▾":"▸")+'</span></button><div data-alisi style="margin-top:6px;display:'+(buka?"block":"none")+'">'+rows+'</div></div>':'<div class="alarmbar" id="alarmBar" role="alert">'+rows+'</div>');
 }
+document.addEventListener("click",function(ev){
+ var b=ev.target.closest&&ev.target.closest("[data-alfold]");if(!b)return;
+ var box=b.closest("#alarmBar"),isi=box&&box.querySelector("[data-alisi]");if(!isi)return;
+ var buka=isi.style.display==="none";isi.style.display=buka?"block":"none";b.setAttribute("aria-expanded",String(buka));
+ var p=b.querySelector("[data-alpanah]");if(p)p.textContent=buka?"▾":"▸";
+ try{localStorage.setItem("jc_alarm_fold",buka?"1":"0")}catch(er){}
+});
 
 /* ---------- Emas & Crypto: tambah kartu ---------- */
 var emas0=V.emas;
