@@ -1647,6 +1647,7 @@ document.head.appendChild(st);
 
 var TOG=[
  {id:"cekGanda",k:"cek",l:"🔎 Cek data ganda",n:function(c){return c.querySelectorAll(".row").length}},
+ {id:"cekTrxGanda",k:"t_ctg",l:"🔎 Cek data ganda",n:function(c){return c.querySelectorAll(".row").length}},
  {id:"peringatanAng",k:"t_ang",l:"🔔 Peringatan anggaran",n:function(c){return c.querySelectorAll(".row").length}},
  {id:"peringatanTm",k:"t_tm",l:"🔔 Notifikasi tambang",n:function(c){var h=c.querySelector("summary,h3");return /^(✅|ℹ️)/.test((h&&h.textContent||"").trim())?0:c.querySelectorAll(".row").length}},
  {id:"ulangKartu",k:"t_ul",l:"🔁 Transaksi berulang",n:function(){return window.jcUlangTunda?window.jcUlangTunda():0}},
@@ -5505,6 +5506,69 @@ setTimeout(function(){
  if(Date.now()-(p.t||0)>864e5){langgan().then(function(sub){var j=sub.toJSON();return req("PUT","/push/sub",{sub:{endpoint:j.endpoint,keys:j.keys},alarms:daftarAlarm()}).then(function(x){if(x.ok){p=ps();p.ep=j.endpoint;p.t=Date.now();simpanPs(p)}})}).catch(function(){})}
  else kirimAlarm(false);
 },4000);
+})();
+</script>
+
+<script type="text/jc-app">
+/* Cek data ganda pada halaman Transaksi Harian. Hanya MENAMPILKAN temuan; transaksi baru terhapus bila Anda menekan tombol Hapus. */
+(function(){
+"use strict";
+function E(){return window.EX()}
+function h(t){return String(t==null?"":t).replace(/[&<>"']/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]})}
+function rpf(n){return (n<0?"-":"")+"Rp"+Math.abs(Math.round(n)).toLocaleString("id-ID")}
+function nc(t){return String(t||"").toLowerCase().replace(/[^a-z0-9]+/g," ").trim()}
+function pxId(x){var e=E();return (e.px&&e.px[x.id])||""}
+function namaPx(id){var p=(E().proyek||[]).filter(function(q){return q.id===id})[0];return p?p.nama:""}
+function hari(t){var d=Date.parse(t);return isNaN(d)?0:Math.round(d/864e5)}
+function abaikan(){var e=E();return e.gandaOk&&typeof e.gandaOk==="object"?e.gandaOk:{}}
+function gk(g){return g.map(function(x){return x.id}).sort().join("+")}
+function temuan(){
+ var tx=S.tx.filter(function(x){return !x.ref&&(+x.nom||0)>0}),ok=abaikan(),pakai={},A=[],B=[];
+ var m={};
+ tx.forEach(function(x){var k=[x.tgl,x.tipe,x.kat,+x.nom,nc(x.cat),x.usaha||"",x.tj||"",pxId(x)].join("|");(m[k]=m[k]||[]).push(x)});
+ Object.keys(m).forEach(function(k){var g=m[k];if(g.length>1){g.forEach(function(x){pakai[x.id]=1});if(!ok[gk(g)])A.push({jenis:"sama",g:g})}});
+ var rest=tx.filter(function(x){return !pakai[x.id]}),m2={};
+ rest.forEach(function(x){var k=[x.tgl,x.tipe,+x.nom].join("|");(m2[k]=m2[k]||[]).push(x)});
+ Object.keys(m2).forEach(function(k){var g=m2[k];if(g.length>1){g.forEach(function(x){pakai[x.id]=2});if(!ok[gk(g)])B.push({jenis:"mirip",g:g})}});
+ var rest2=rest.filter(function(x){return pakai[x.id]!==2&&nc(x.cat).length>=3}),m3={};
+ rest2.forEach(function(x){var k=[x.tipe,+x.nom,nc(x.cat)].join("|");(m3[k]=m3[k]||[]).push(x)});
+ Object.keys(m3).forEach(function(k){
+  var g=m3[k].slice().sort(function(a,b){return hari(a.tgl)-hari(b.tgl)});
+  for(var i=0;i<g.length;){var j=i+1;while(j<g.length&&hari(g[j].tgl)-hari(g[j-1].tgl)<=2)j++;
+   var s=g.slice(i,j);if(s.length>1&&!ok[gk(s)])B.push({jenis:"dekat",g:s});i=j}
+ });
+ return A.concat(B);
+}
+function baris(x,i,asli){
+ var p=pxId(x);
+ return '<div style="display:flex;gap:8px;align-items:center;justify-content:space-between;flex-wrap:wrap;padding:6px 0;border-top:1px dashed var(--line)"><div style="min-width:0;flex:1 1 180px"><b>'+h(x.tgl)+'</b> · '+h(x.kat)+(x.tj?' · '+h(x.tj):'')+' · <b>'+rpf(x.nom)+'</b><div class="k">'+h(x.cat||"(tanpa catatan)")+(p?' · Proyek: '+h(namaPx(p)):'')+(asli?' · <i>dipertahankan</i>':'')+'</div></div><button type="button" class="btn '+(asli?'line ':'')+'sm" data-del="tx:'+h(x.id)+'">🗑 Hapus</button></div>';
+}
+var JUDUL={sama:"Persis sama",mirip:"Mirip: tanggal dan nominal sama",dekat:"Mirip: catatan dan nominal sama, tanggal berdekatan"};
+function kartu(){
+ var t=temuan(),o='<div class="card noprint" id="cekTrxGanda" style="margin-bottom:16px;min-width:0"><h3>🔎 Cek data ganda transaksi</h3>';
+ if(!t.length)return o+'<p class="k pos" style="margin:0"><b>Tidak ada transaksi ganda.</b> Dicek dari tanggal, jenis, nominal, kategori dan catatan.</p></div>';
+ var persis=t.filter(function(x){return x.jenis==="sama"}),nSal=persis.reduce(function(s,x){return s+x.g.length-1},0);
+ o+='<p class="k" style="margin:0 0 8px">Ditemukan <b>'+t.length+'</b> kelompok. Aplikasi hanya menunjukkan; Anda yang memutuskan. Transaksi berulang dan catatan tambang lama tidak ikut dicek.</p>';
+ if(nSal)o+='<div class="bgrp" style="margin-bottom:8px"><button type="button" class="btn sm" data-cg="semua">Hapus semua salinan persis ('+nSal+')</button></div>';
+ return o+t.map(function(k){
+  return '<div class="row" style="display:block;padding:10px 0;border-top:1px solid var(--line)"><div><b>'+JUDUL[k.jenis]+'</b> · '+k.g.length+' catatan</div>'+k.g.map(function(x,i){return baris(x,i,k.jenis==="sama"&&i===0)}).join("")+'<div style="margin-top:6px"><button type="button" class="btn line sm" data-cg="ok" data-k="'+h(gk(k.g))+'">Bukan ganda, abaikan</button></div></div>';
+ }).join("")+'<p id="cgMsg" class="k" role="status" style="margin:8px 0 0"></p></div>';
+}
+function snap(why){try{var c=JSON.parse(JSON.stringify(S));delete c.foto;if(c.ext)c.ext.log=[];var a=[];try{a=JSON.parse(localStorage.getItem("jc_snap")||"[]")}catch(e){}a.unshift({t:new Date().toISOString(),why:why,n:{tx:(S.tx||[]).length,neraca:(S.neraca||[]).length,kripto:(S.kripto||[]).length},s:JSON.stringify(c)});while(a.length>7)a.pop();localStorage.setItem("jc_snap",JSON.stringify(a))}catch(e){}}
+var tv=V.transaksi;
+V.transaksi=function(x){var out=tv(x);try{var k=kartu(),r=out.replace(/(<div class="top">[\s\S]*?<\/a><\/div>)/,function(m){return m+k});return r===out?out+k:r}catch(er){return out}};
+document.addEventListener("click",function(ev){
+ var b=ev.target.closest&&ev.target.closest("[data-cg]");if(!b)return;
+ if(b.dataset.cg==="ok"){var e=E();e.gandaOk=abaikan();e.gandaOk[b.dataset.k]=1;save();draw();return}
+ if(b.dataset.cg==="semua"){
+  var del={},n=0;temuan().forEach(function(k){if(k.jenis!=="sama")return;k.g.slice(1).forEach(function(x){del[x.id]=1;n++})});
+  if(!n)return;
+  if(!confirm("Hapus "+n+" salinan persis? Yang pertama di setiap kelompok dipertahankan."))return;
+  snap("sebelum hapus salinan");
+  S.tx=S.tx.filter(function(x){return !del[x.id]});save();draw();
+  var m=document.getElementById("cgMsg");if(m)m.textContent=n+" salinan dihapus.";
+ }
+});
 })();
 </script>
 
