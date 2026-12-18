@@ -1,5 +1,6 @@
 // J^C Finansial – penyimpanan sinkron (Cloudflare Worker + KV).
 // v4: + notifikasi saat aplikasi ditutup (Web Push, cron setiap 5 menit).
+// v5: + harga emas otomatis (emas dunia per gram dan Antam jual/buyback) lewat GET /emas, dan alarm emas ikut dipantau cron.
 // Menyimpan SATU berkas terenkripsi milik Anda. Server tidak pernah melihat isi data (sudah dienkripsi di perangkat).
 // Persiapan di Cloudflare:
 //   1) Workers & Pages > KV > Create namespace (nama bebas, mis. jc-sync)
@@ -62,6 +63,62 @@ async function backup(req, env, u, cors) {
 // Server hanya tahu: koin, arah dan harga target alarm. Tidak ada data keuangan lain.
 const CGID = { BTC: "bitcoin", ETH: "ethereum", BNB: "binancecoin", SOL: "solana", XRP: "ripple", ADA: "cardano", DOGE: "dogecoin", TRX: "tron", TON: "the-open-network", AVAX: "avalanche-2", DOT: "polkadot", LINK: "chainlink", LTC: "litecoin", SHIB: "shiba-inu", USDT: "tether", USDC: "usd-coin", BCH: "bitcoin-cash", XLM: "stellar", ATOM: "cosmos", NEAR: "near", APT: "aptos", ARB: "arbitrum", OP: "optimism", PEPE: "pepe", SUI: "sui" };
 const enc = new TextEncoder();
+/* ---------- harga emas (v5) ---------- */
+const VER = 5;
+const EMAS = { EMASDUNIA: "Emas dunia", EMASANTAM: "Emas Antam jual", EMASBUYBACK: "Antam buyback" };
+const GRAM_OZ = 31.1034768;
+function angka(t) { return +String(t).replace(/[^0-9]/g, ""); }
+function bersihHtml(h) { return String(h).replace(/<script[\s\S]*?<\/script>|<style[\s\S]*?<\/style>/gi, " ").replace(/<[^>]+>/g, " ").replace(/&nbsp;|&#160;/gi, " ").replace(/\s+/g, " "); }
+function hariIni() { return new Date(Date.now() + 7 * 3600e3).toISOString().slice(0, 10); }
+function selisihHari(a, b) { return Math.round((Date.parse(b) - Date.parse(a)) / 864e5); }
+// Emas dunia: PAX Gold (1 token = 1 troy ounce emas fisik) di CoinGecko, dibagi 31,1035 gram.
+async function emasDunia() {
+  try {
+    const r = await fetch("https://api.coingecko.com/api/v3/simple/price?ids=pax-gold&vs_currencies=idr,usd", { headers: { "Accept": "application/json", "User-Agent": "jc-finansial" } });
+    if (!r.ok) return { galat: "CoinGecko " + r.status };
+    const d = await r.json(), x = d && d["pax-gold"], idr = x && +x.idr;
+    if (!(idr > 0)) return { galat: "harga kosong" };
+    return { perGram: Math.round(idr / GRAM_OZ), usdOz: +x.usd > 0 ? Math.round(+x.usd * 100) / 100 : null, sumber: "CoinGecko (PAX Gold)" };
+  } catch (e) { return { galat: "jaringan" }; }
+}
+// Kontan menampilkan data Logam Mulia sebagai baris: "18/12/2026 GOLD Rp 2.473.000" dan "18/12/2026 BUYBACK Rp 2.205.000".
+function uraiKontan(html) {
+  const t = bersihHtml(html), re = /(\d{2})\/(\d{2})\/(\d{4})\s+(GOLD|BUYBACK)\s+Rp\s*([\d.,]+)/gi;
+  let m, jual = null, bb = null;
+  while ((m = re.exec(t))) {
+    const tgl = m[3] + "-" + m[2] + "-" + m[1], v = angka(m[5]);
+    if (!(v > 100000 && v < 50000000)) continue;
+    if (m[4].toUpperCase() === "GOLD") { if (!jual || tgl > jual.tgl) jual = { v, tgl }; }
+    else if (!bb || tgl > bb.tgl) bb = { v, tgl };
+  }
+  return { jual, bb };
+}
+// Cadangan: situs resmi Logam Mulia, baris "1 gr <harga dasar> <harga + pajak>".
+function uraiLogam(html) {
+  const t = bersihHtml(html), m = /\b1\s*gr\b\s*(?:Rp\s*)?([\d.,]{7,12})/i.exec(t);
+  if (!m) return null; const v = angka(m[1]);
+  return v > 100000 && v < 50000000 ? { v, tgl: hariIni() } : null;
+}
+async function ambilTeks(u, ket) {
+  const r = await fetch(u, { headers: { "User-Agent": "Mozilla/5.0 (compatible; jc-finansial)", "Accept": "text/html" }, cf: { cacheTtl: 300, cacheEverything: true } });
+  if (!r.ok) throw new Error(ket + " " + r.status);
+  return r.text();
+}
+async function emasAntam() {
+  const galat = []; let kon = null;
+  try { kon = uraiKontan(await ambilTeks("https://pusatdata.kontan.co.id/amp/market/logam_mulia", "Kontan")); if (!kon.jual) galat.push("Kontan: data tidak terbaca"); } catch (e) { galat.push(String(e && e.message || "Kontan: jaringan").slice(0, 40)); }
+  let jual = kon && kon.jual, bb = kon && kon.bb, sumber = "Kontan (data Logam Mulia)";
+  if (!jual || selisihHari(jual.tgl, hariIni()) > 4) {
+    try { const lm = uraiLogam(await ambilTeks("https://www.logammulia.com/id/harga-emas-hari-ini", "Logam Mulia")); if (lm) { jual = lm; sumber = "logammulia.com"; } else galat.push("Logam Mulia: data tidak terbaca"); } catch (e) { galat.push(String(e && e.message || "Logam Mulia: jaringan").slice(0, 40)); }
+  }
+  if (!jual) return { galat: galat.join("; ") || "tidak terbaca" };
+  return { jual: jual.v, tglJual: jual.tgl, buyback: bb ? bb.v : null, tglBuyback: bb ? bb.tgl : null, sumber, ...(galat.length ? { catatan: galat.join("; ") } : {}) };
+}
+async function ambilEmas(perlu) {
+  perlu = perlu || { dunia: true, antam: true };
+  const [d, a] = await Promise.all([perlu.dunia ? emasDunia() : null, perlu.antam ? emasAntam() : null]);
+  return { t: new Date().toISOString(), dunia: d, antam: a };
+}
 function b64u(buf) { const b = new Uint8Array(buf); let s = ""; for (let i = 0; i < b.length; i++) s += String.fromCharCode(b[i]); return btoa(s).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, ""); }
 function ub64u(t) { t = String(t).replace(/-/g, "+").replace(/_/g, "/"); while (t.length % 4) t += "="; const s = atob(t), u = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) u[i] = s.charCodeAt(i); return u; }
 function cat(...a) { let n = 0; a.forEach(x => n += x.length); const o = new Uint8Array(n); let p = 0; a.forEach(x => { o.set(x, p); p += x.length; }); return o; }
@@ -118,7 +175,7 @@ function rpf(n) { return "Rp" + (n >= 1000 ? Math.round(n) : n).toLocaleString("
 async function push(req, env, u, cors) {
   const p = u.pathname.replace(/\/+$/, "");
   if (p === "/push/key" && req.method === "GET") { const v = await vapidKeys(env); return j({ key: v.pub }, 200, cors); }
-  if (p === "/push/status" && req.method === "GET") { const s = await ambilJson(env, "push:subs", []); const a = await ambilJson(env, "push:alarms", []); const l = await ambilJson(env, "push:last", null); return j({ perangkat: s.length, alarm: a.length, terakhir: l }, 200, cors); }
+  if (p === "/push/status" && req.method === "GET") { const s = await ambilJson(env, "push:subs", []); const a = await ambilJson(env, "push:alarms", []); const l = await ambilJson(env, "push:last", null); return j({ perangkat: s.length, alarm: a.length, terakhir: l, v: VER }, 200, cors); }
   if (p === "/push/sub") {
     if (req.method === "PUT") {
       let b; try { b = await req.json(); } catch (e) { return j({ error: "Format salah" }, 400, cors); }
@@ -133,7 +190,7 @@ async function push(req, env, u, cors) {
         const al = b.alarms.map(a => ({ id: String(a.id || "").slice(0, 60), s: String(a.s || "").toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 12), arah: a.arah === "bawah" ? "bawah" : "atas", h: +a.h, ket: String(a.ket || "").slice(0, 40) })).filter(a => a.id && a.s && a.h > 0);
         await env.JC_SYNC.put("push:alarms", JSON.stringify(al));
       }
-      return j({ ok: true, perangkat: subs.length }, 200, cors);
+      return j({ ok: true, perangkat: subs.length, v: VER }, 200, cors);
     }
     if (req.method === "DELETE") {
       const e = u.searchParams.get("e") || "";
@@ -166,18 +223,24 @@ async function periksaAlarm(env) {
   const al = await ambilJson(env, "push:alarms", []), subs = await ambilJson(env, "push:subs", []);
   if (!al.length || !subs.length) return { alarm: al.length, terkirim: 0 };
   const cache = await ambilJson(env, "push:idcache", {}), cache0 = JSON.stringify(cache);
-  const syms = [...new Set(al.map(a => a.s))], peta = {};
+  const syms = [...new Set(al.filter(a => !EMAS[a.s]).map(a => a.s))], peta = {};
   for (const s of syms) { const id = await idKoin(env, s, cache); if (id) peta[id] = s; }
   if (JSON.stringify(cache) !== cache0) await env.JC_SYNC.put("push:idcache", JSON.stringify(cache));
-  const ids = Object.keys(peta); if (!ids.length) return { alarm: al.length, terkirim: 0 };
-  let hrg = {};
-  try { const r = await fetch("https://api.coingecko.com/api/v3/simple/price?vs_currencies=idr&ids=" + ids.map(encodeURIComponent).join(","), { headers: { "Accept": "application/json", "User-Agent": "jc-finansial" } }); if (r.ok) { const d = await r.json(); ids.forEach(id => { if (d[id] && +d[id].idr > 0) hrg[peta[id]] = +d[id].idr; }); } } catch (e) { }
+  const ids = Object.keys(peta); let hrg = {};
+  if (ids.length) { try { const r = await fetch("https://api.coingecko.com/api/v3/simple/price?vs_currencies=idr&ids=" + ids.map(encodeURIComponent).join(","), { headers: { "Accept": "application/json", "User-Agent": "jc-finansial" } }); if (r.ok) { const d = await r.json(); ids.forEach(id => { if (d[id] && +d[id].idr > 0) hrg[peta[id]] = +d[id].idr; }); } } catch (e) { } }
+  const perlu = { dunia: al.some(a => a.s === "EMASDUNIA"), antam: al.some(a => a.s === "EMASANTAM" || a.s === "EMASBUYBACK") };
+  if (perlu.dunia || perlu.antam) {
+    const g = await ambilEmas(perlu);
+    if (g.dunia && g.dunia.perGram > 0) hrg.EMASDUNIA = g.dunia.perGram;
+    if (g.antam && g.antam.jual > 0) hrg.EMASANTAM = g.antam.jual;
+    if (g.antam && g.antam.buyback > 0) hrg.EMASBUYBACK = g.antam.buyback;
+  }
   if (!Object.keys(hrg).length) return { alarm: al.length, terkirim: 0, galat: "harga tidak terambil" };
   const fired = await ambilJson(env, "push:fired", {}), fired0 = JSON.stringify(fired), baru = {}, kirim = [];
   for (const a of al) {
     const p = hrg[a.s]; if (!(p > 0)) { if (fired[a.id]) baru[a.id] = fired[a.id]; continue; }
-    const kena = a.arah === "atas" ? p >= a.h : p <= a.h, kunci = a.arah + ":" + a.h;
-    if (kena) { if (fired[a.id] === kunci) baru[a.id] = kunci; else { baru[a.id] = kunci; kirim.push({ judul: "🔔 " + a.s + (a.arah === "atas" ? " naik ke " : " turun ke ") + rpf(a.h), isi: (a.ket ? a.ket + ". " : "") + "Harga kini " + rpf(p) + ".", tag: a.id, url: "./#kripto" }); } }
+    const kena = a.arah === "atas" ? p >= a.h : p <= a.h, kunci = a.arah + ":" + a.h, em = EMAS[a.s], sat = em ? "/g" : "";
+    if (kena) { if (fired[a.id] === kunci) baru[a.id] = kunci; else { baru[a.id] = kunci; kirim.push({ judul: "🔔 " + (em || a.s) + (a.arah === "atas" ? " naik ke " : " turun ke ") + rpf(a.h) + sat, isi: (a.ket ? a.ket + ". " : "") + "Harga kini " + rpf(p) + sat + ".", tag: a.id, url: em ? "./#emas" : "./#kripto" }); } }
   }
   if (JSON.stringify(baru) !== fired0) await env.JC_SYNC.put("push:fired", JSON.stringify(baru));
   let terkirim = 0;
@@ -192,7 +255,7 @@ async function periksaAlarm(env) {
 function j(o, s, h) { return new Response(JSON.stringify(o), { status: s, headers: { "Content-Type": "application/json", "Cache-Control": "no-store", ...h } }); }
 function sama(a, b) { if (a.length !== b.length) return false; let r = 0; for (let i = 0; i < a.length; i++) r |= a.charCodeAt(i) ^ b.charCodeAt(i); return r === 0; }
 export default {
-  _uji: { enkripsiPush, periksaAlarm, vapidJwt },
+  _uji: { enkripsiPush, periksaAlarm, vapidJwt, uraiKontan, uraiLogam, emasDunia, emasAntam, ambilEmas },
   async scheduled(event, env, ctx) { ctx.waitUntil(periksaAlarm(env)); },
   async fetch(req, env) {
     const origin = req.headers.get("Origin") || "";
@@ -203,8 +266,9 @@ export default {
     if (okOrigin === null) return j({ error: "Alamat aplikasi tidak diizinkan" }, 403, cors);
     const tok = req.headers.get("X-JC-Token") || "";
     if (!env.SYNC_TOKEN || !sama(tok, env.SYNC_TOKEN)) return j({ error: "Token salah" }, 401, cors);
-    if (!env.JC_SYNC) return j({ error: "KV JC_SYNC belum dipasang di Worker" }, 500, cors);
     const u = new URL(req.url);
+    if (u.pathname.replace(/\/+$/, "") === "/emas" && req.method === "GET") return j(await ambilEmas({ dunia: true, antam: true }), 200, cors);
+    if (!env.JC_SYNC) return j({ error: "KV JC_SYNC belum dipasang di Worker" }, 500, cors);
     if (u.pathname.replace(/\/+$/, "") === "/backup") return backup(req, env, u, cors);
     if (u.pathname.indexOf("/push/") === 0) return push(req, env, u, cors);
     let cur = { rev: 0, blob: null, updated: null };

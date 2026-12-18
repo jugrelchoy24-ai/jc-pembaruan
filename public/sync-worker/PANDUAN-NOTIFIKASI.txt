@@ -1,17 +1,24 @@
 NOTIFIKASI SAAT APLIKASI DITUTUP (opsional, gratis)
 
-Cara kerja: Worker sinkron Anda (jc-sync) memeriksa harga Crypto tiap 5 menit. Jika alarm harga atau Jadwal Entry/Exit tercapai, Worker mengirim notifikasi ke HP walau aplikasi ditutup.
-Server hanya menerima: nama koin, arah (naik/turun), dan harga target. Tidak ada data keuangan lain. Alarm emas tetap manual.
+Cara kerja: Worker sinkron Anda (jc-sync) memeriksa harga tiap 5 menit. Jika alarm harga atau Jadwal Entry/Exit tercapai, Worker mengirim notifikasi ke HP walau aplikasi ditutup.
+Mulai Worker v5, alarm emas juga ikut dipantau bila sumber harganya otomatis: Emas dunia, Antam harga jual, atau Antam buyback. Alarm emas bersumber "harga yang saya isi (manual)" hanya menyala saat aplikasi dibuka.
+Server hanya menerima: nama aset, arah (naik/turun), dan harga target. Tidak ada data keuangan lain.
+
+SUMBER HARGA EMAS (Worker v5)
+- Emas dunia: CoinGecko (PAX Gold, 1 token = 1 troy ounce emas), dibagi 31,1035 gram, dalam Rupiah.
+- Antam harga jual dan buyback: data Logam Mulia 1 gram yang dikutip Kontan; cadangannya situs resmi logammulia.com. Harga Antam diumumkan sekitar 08.30 WIB hari kerja, jadi berubah sekali sehari.
+- Aplikasi hanya MENAMPILKAN harga ini. Harga emas yang Anda isi sendiri tidak berubah kecuali Anda menekan tombol Pakai dan mengonfirmasi.
 
 LANGKAH (sekali saja, +- 5 menit)
-1. dash.cloudflare.com > Workers & Pages > jc-sync > Edit code. Hapus isi lama, tempel seluruh isi worker.js terbaru (v4), lalu Deploy.
-   (Pengaturan, KV, SYNC_TOKEN dan ALLOW_ORIGIN tidak berubah.)
-2. Worker jc-sync > Settings > Trigger Events > Add > Cron Triggers. Isi: */5 * * * *  > Add.
+1. dash.cloudflare.com > Workers & Pages > jc-sync > Edit code. Hapus isi lama, tempel seluruh isi worker.js terbaru (v5), lalu Deploy.
+   (Pengaturan, KV, SYNC_TOKEN, ALLOW_ORIGIN dan jadwal Cron tidak berubah.)
+2. Jika belum ada: Worker jc-sync > Settings > Trigger Events > Add > Cron Triggers. Isi: */5 * * * *  > Add > Save.
 3. Di aplikasi: Pengaturan > kartu "Notifikasi saat aplikasi ditutup" > Aktifkan > Izinkan > Kirim uji.
 4. Tutup aplikasi, notifikasi uji akan muncul beberapa detik kemudian.
+5. Cek Worker v5: buka halaman Investasi Emas > tombol "Harga emas otomatis" > Perbarui sekarang. Harga emas dunia dan Antam harus muncul.
 
 CATATAN
 - Alarm baru yang Anda buat otomatis ikut dikirim ke Worker.
 - Setelah alarm tercapai, notifikasi dikirim sekali. Jika harga keluar dari batas lalu mencapai lagi, dikirim lagi.
-- Harga diambil dari CoinGecko (gratis). Jika CoinGecko membatasi, pengecekan berikutnya (5 menit lagi) mencoba lagi.
+- Jika salah satu sumber gagal dibaca, aplikasi menuliskan alasannya dan memakai sumber lain bila ada.
 - Matikan kapan saja lewat tombol Matikan.
