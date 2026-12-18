@@ -396,7 +396,7 @@ function hit(){
  h.kat={};KAT.forEach(function(k){h.kat[k]=sum(m.filter(function(x){return x.tipe==="out"&&kk(x)===k}),function(x){return x.nom})});
  /* Investasi Emas: terpakai = pembelian bulan ini dikurangi modal (HPP) emas yang dijual bulan ini; tidak kurang dari 0 */
  (function(){var jb=m.filter(function(x){return x.usaha==="emas"&&x.ej==="jual"}),hpp=sum(jb,function(x){var rl=em_.rl[x.id];return rl==null?0:Math.max(0,x.nom-rl)});h.emasBrutoBln=h.kat["Investasi Emas"];h.emasHppJual=hpp;h.kat["Investasi Emas"]=Math.max(0,h.kat["Investasi Emas"]-hpp)})();
- (function(){var o=m.filter(function(x){return x.tipe==="out"}),tb=sum(o.filter(function(x){return x.usaha==="tambang"}),function(x){return x.nom}),as=sum(o.filter(function(x){return x.usaha!=="tambang"&&x.kat==="Aset"}),function(x){return x.nom}),kt=sum(KAT,function(k){return h.kat[k]||0});h.luar={tambang:tb,aset:as,lain:Math.max(0,h.outB-kt-tb-as)}})();
+ (function(){var o=m.filter(function(x){return x.tipe==="out"}),tb=sum(o.filter(function(x){return x.usaha==="tambang"}),function(x){return x.nom}),as=sum(o.filter(function(x){return x.usaha!=="tambang"&&x.kat==="Aset"}),function(x){return x.nom}),kt=sum(KAT,function(k){return h.kat[k]||0});var kr=sum(o.filter(function(x){return x.usaha!=="tambang"&&x.kat==="Crypto"}),function(x){return x.nom});h.luar={tambang:tb,aset:as,kripto:kr,lain:Math.max(0,h.outB-kt-tb-as-kr)}})();
  var tt=S.tx.filter(function(x){return x.usaha==="tambang"});
  function tsum(j){return sum(tt.filter(function(x){return x.tj===j}),function(x){return x.nom})}
  h.tmModal=tsum("modal");h.tmBiaya=tsum("biaya");h.tmHasil=tsum("hasil");h.tmRawat=tsum("rawat");
@@ -471,7 +471,7 @@ document.addEventListener("click",function(e){if(e.target&&e.target.id==="txRese
 V.transaksi=function(h){
  var l=S.tx.slice().sort(function(a,b){return b.tgl.localeCompare(a.tgl)});
  return head("Transaksi Harian","Catat pemasukan dan pengeluaran. Saldo dan Dashboard ikut berubah.")+
- '<div class="card"><form class="form" data-f="tx"><label>Tanggal<input name="tgl" type="date" required value="'+tgl(0)+'"></label><label>Jenis<select name="tipe"><option value="out">Pengeluaran</option><option value="in">Pemasukan</option></select></label><label>Kategori<select name="kat">'+KAT.map(function(k){return "<option>"+k+"</option>"}).join("")+'<option>Gaji</option><option>Usaha Lain</option><option>Aset</option><option>Usaha Tambang</option></select></label><label id="txEjL" hidden>Jenis transaksi emas<select name="ej"><option value="beli">Beli emas</option><option value="jual">Jual emas</option></select></label><label id="txMjL" hidden>Jenis emas<select name="mj">'+mjOpt()+'</select></label><label id="txGrL" hidden>Gram emas<input name="gram" type="number" step="any" min="0.0001" placeholder="Contoh: 5"></label><label id="txTjL" hidden>Jenis usaha tambang<select name="tjt"><option value="modal">Modal pengolahan</option><option value="hasil">Hasil pengolahan</option><option value="aset">Aset tambang</option><option value="rawat">Biaya perawatan</option></select></label><label>Nominal (Rp)<input name="nom" type="number" min="1" required></label><label>Catatan<input name="cat" placeholder="Opsional"></label><button class="btn">Simpan</button></form><p class="k" style="margin:10px 0 0">Tabungan, Piutang, dan Aset: pilih Pengeluaran untuk menyetor, meminjamkan, atau membeli aset. Pilih Pemasukan untuk menarik tabungan, menerima pelunasan, atau menjual aset.</p></div>'+
+ '<div class="card"><form class="form" data-f="tx"><label>Tanggal<input name="tgl" type="date" required value="'+tgl(0)+'"></label><label>Jenis<select name="tipe"><option value="out">Pengeluaran</option><option value="in">Pemasukan</option></select></label><label>Kategori<select name="kat">'+KAT.map(function(k){return "<option>"+k+"</option>"}).join("")+'<option>Gaji</option><option>Usaha Lain</option><option>Aset</option><option>Crypto</option><option>Usaha Tambang</option></select></label><label id="txEjL" hidden>Jenis transaksi emas<select name="ej"><option value="beli">Beli emas</option><option value="jual">Jual emas</option></select></label><label id="txMjL" hidden>Jenis emas<select name="mj">'+mjOpt()+'</select></label><label id="txGrL" hidden>Gram emas<input name="gram" type="number" step="any" min="0.0001" placeholder="Contoh: 5"></label><label id="txTjL" hidden>Jenis usaha tambang<select name="tjt"><option value="modal">Modal pengolahan</option><option value="hasil">Hasil pengolahan</option><option value="aset">Aset tambang</option><option value="rawat">Biaya perawatan</option></select></label><label>Nominal (Rp)<input name="nom" type="number" min="1" required></label><label>Catatan<input name="cat" placeholder="Opsional"></label><button class="btn">Simpan</button></form><p class="k" style="margin:10px 0 0">Tabungan, Piutang, Aset, dan Crypto: pilih Pengeluaran untuk menyetor, meminjamkan, membeli aset, atau membeli crypto. Pilih Pemasukan untuk menarik tabungan, menerima pelunasan, menjual aset, atau menjual crypto.</p></div>'+
  kartuDaftarTx()};
 V.dashboard=function(h){
  var ms=[];for(var i=5;i>=0;i--){var d=new Date();d.setDate(1);d.setMonth(d.getMonth()-i);ms.push(d.toISOString().slice(0,7))}
@@ -482,7 +482,7 @@ V.dashboard=function(h){
  return head("Dashboard","Ringkasan semua catatan Anda dalam satu layar.")+
  '<div class="grid" style="margin-bottom:16px">'+stat("Kekayaan bersih",rp(h.nw),h.nw>=0?"pos":"neg")+stat("Saldo kas",rp(h.saldo))+stat("Pemasukan bulan ini",rp(h.inB),"pos")+stat("Pengeluaran bulan ini",rp(h.outB),"neg")+'</div>'+
  '<div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(300px,1fr))"><div class="card"><h3>Pemasukan vs pengeluaran, 6 bulan</h3><div class="months">'+dat.map(function(d){return '<div><div class="pair"><i style="height:'+d.i/mx*100+'%"></i><i class="e" style="height:'+d.o/mx*100+'%"></i></div><span>'+nm[+d.m.slice(5)-1]+'</span></div>'}).join("")+'</div><div class="k" style="margin-top:8px">Emas: pemasukan. Hitam: pengeluaran.</div></div>'+
- '<div class="card"><h3>Pengeluaran per kategori bulan ini</h3>'+KAT.map(function(k){return '<div class="row"><div class="l"><span>'+k+'</span><b>'+rp(h.kat[k])+'</b></div><div class="bar"><i class="w" style="width:'+h.kat[k]/tk*100+'%"></i></div></div>'}).join("")+[["Usaha tambang (modal, perawatan)",h.luar.tambang],["Pembelian aset",h.luar.aset],["Lain-lain",h.luar.lain]].filter(function(r){return r[1]>0}).map(function(r){return '<div class="row"><div class="l"><span>'+r[0]+'</span><b>'+rp(r[1])+'</b></div><div class="bar"><i class="w" style="width:'+Math.min(100,r[1]/Math.max(tk,r[1])*100)+'%"></i></div></div>'}).join("")+'<div class="k" style="margin-top:8px">Jumlah semua baris = Pengeluaran bulan ini ('+rp(h.outB)+').</div></div></div>'+
+ '<div class="card"><h3>Pengeluaran per kategori bulan ini</h3>'+KAT.map(function(k){return '<div class="row"><div class="l"><span>'+k+'</span><b>'+rp(h.kat[k])+'</b></div><div class="bar"><i class="w" style="width:'+h.kat[k]/tk*100+'%"></i></div></div>'}).join("")+[["Usaha tambang (modal, perawatan)",h.luar.tambang],["Pembelian aset",h.luar.aset],["Pembelian crypto",h.luar.kripto],["Lain-lain",h.luar.lain]].filter(function(r){return r[1]>0}).map(function(r){return '<div class="row"><div class="l"><span>'+r[0]+'</span><b>'+rp(r[1])+'</b></div><div class="bar"><i class="w" style="width:'+Math.min(100,r[1]/Math.max(tk,r[1])*100)+'%"></i></div></div>'}).join("")+'<div class="k" style="margin-top:8px">Jumlah semua baris = Pengeluaran bulan ini ('+rp(h.outB)+').</div></div></div>'+
  '<div class="grid" style="margin-top:16px">'+stat("Laba Usaha Tambang",rp(h.laba),h.laba>=0?"pos":"neg")+stat("Nilai Crypto",rp(h.krip))+stat("Nilai Emas",rp(h.emasNilai))+stat("Aset lain",rp(h.aset+h.asetTx))+stat("Utang",rp(h.utang),"neg")+'</div>'+
  '<div class="grid" style="margin-top:16px">'+stat("Tabungan terkumpul",rp(h.tab),"pos")+stat("Piutang belum kembali",rp(h.piu))+stat("Aset tambang",rp(h.tmAset))+'</div><p class="k" style="margin-top:8px">Uang yang dicatat sebagai Tabungan atau Piutang tidak hilang: keduanya dihitung sebagai aset di Kekayaan bersih. Catat Pemasukan dengan kategori yang sama untuk menarik tabungan atau saat piutang dilunasi. Kategori Aset: Pengeluaran = beli aset, Pemasukan = jual aset.</p>'};
 var KOIN_POP=["BTC","ETH","BNB","SOL","XRP","ADA","DOGE","TRX","TON","AVAX","DOT","LINK","LTC","SHIB","USDT","USDC","BCH","XLM","ATOM","NEAR","APT","ARB","OP","PEPE","SUI"];
@@ -490,7 +490,7 @@ V.kripto=function(h){
  var pl=h.krip-h.kripModal;
  return head("Trading Crypto","Pantau posisi koin Anda. Perbarui harga kini untuk melihat untung rugi.")+
  '<div class="grid" style="margin-bottom:16px">'+stat("Modal",rp(h.kripModal))+stat("Nilai sekarang",rp(h.krip))+stat("Untung / rugi",rp(pl),pl>=0?"pos":"neg")+'</div>'+
- '<div class="card"><form class="form" data-f="kripto"><label>Koin<select data-kpil aria-label="Pilih koin"><option value="">✍️ Manual</option>'+KOIN_POP.map(function(c){return '<option>'+c+'</option>'}).join("")+'</select><input name="koin" required placeholder="Kode koin, mis. SOL" maxlength="12" style="margin-top:6px"></label><label>Jumlah<input name="qty" type="number" step="any" min="0" required></label><label>Harga beli (Rp)<input name="beli" type="number" min="0" step="any" inputmode="decimal" required></label><label>Harga kini (Rp)<input name="kini" type="number" min="0" step="any" inputmode="decimal" required></label><button class="btn">Tambah posisi</button></form>'+
+ '<div class="card"><form class="form" data-f="kripto"><label>Koin<select data-kpil aria-label="Pilih koin"><option value="">✍️ Manual</option>'+KOIN_POP.map(function(c){return '<option>'+c+'</option>'}).join("")+'</select><input name="koin" required placeholder="Kode koin, mis. SOL" maxlength="12" style="margin-top:6px"></label><label>Jumlah<input name="qty" type="number" step="any" min="0" required></label><label>Harga beli (Rp)<input name="beli" type="number" min="0" step="any" inputmode="decimal" required></label><label>Harga kini (Rp)<input name="kini" type="number" min="0" step="any" inputmode="decimal" required></label><label style="flex-basis:100%;display:flex;gap:8px;align-items:center;flex-direction:row"><input type="checkbox" name="kas" checked style="width:auto"> Kurangi saldo kas &amp; catat di Transaksi Harian (kategori Crypto)</label><button class="btn">Tambah posisi</button></form>'+
  (S.kripto.length?'<div class="scroll"><table class="tbl"><tr><th>Koin</th><th>Jumlah</th><th>Harga beli</th><th>Harga kini</th><th class="r">Untung / rugi</th><th></th></tr>'+S.kripto.map(function(x){var p=x.qty*(x.kini-x.beli);return '<tr><td><b>'+esc(x.koin)+'</b></td><td>'+x.qty+'</td><td>'+rpd(x.beli)+'</td><td><input type="number" step="any" inputmode="decimal" style="width:140px;padding:6px 10px" value="'+x.kini+'" data-kini="'+x.id+'" aria-label="Harga kini"></td><td class="r '+(p>=0?"pos":"neg")+'">'+rp(p)+'</td><td class="r"><button class="x" aria-label="Hapus" data-del="kripto:'+x.id+'">✕</button></td></tr>'}).join("")+'</table></div>':empty("Belum ada posisi crypto."))+'</div>'};
 V.anggaran=function(h){
  var EM="Investasi Emas",UM=KAT.filter(function(k){return k!==EM}),tot=sum(UM,function(k){return S.ang[k]||0}),pk=sum(UM,function(k){return h.kat[k]||0}),eb=S.ang[EM]||0,eu=h.kat[EM]||0;
@@ -517,7 +517,7 @@ document.addEventListener("submit",function(e){
  if(k==="tam"){var id=uid();S.tam.push({id:id,tgl:d.tgl,ton:+d.ton,harga:+d.harga,biaya:+d.biaya||0});
   S.tx.push({id:uid(),ref:id,tgl:d.tgl,tipe:"in",kat:"Usaha Tambang",nom:d.ton*d.harga,cat:"Penjualan "+d.ton+" ton"});
   if(+d.biaya)S.tx.push({id:uid(),ref:id,tgl:d.tgl,tipe:"out",kat:"Lainnya",nom:+d.biaya,cat:"Biaya tambang"})}
- if(k==="kripto")S.kripto.push({id:uid(),koin:d.koin.trim().toUpperCase(),qty:+d.qty,beli:+d.beli,kini:+d.kini});
+ if(k==="kripto"){var kn=d.koin.trim().toUpperCase();S.kripto.push({id:uid(),koin:kn,qty:+d.qty,beli:+d.beli,kini:+d.kini});var mod=Math.round(+d.qty*+d.beli);if(d.kas==="on"&&mod>0)S.tx.push({id:uid(),tgl:tgl(0),tipe:"out",kat:"Crypto",nom:mod,cat:"Beli "+kn+" "+(+d.qty)})}
  save();draw()});
 document.addEventListener("click",function(e){
  if(e.target.closest("[data-open]")){$("#ok").style.display="none";var q=$("#dlg");q.showModal?q.showModal():q.setAttribute("open","");return}
@@ -919,7 +919,7 @@ init();
 "use strict";
 var sampleFn=null,lim=null,ctl=null,dilarang=false;
 var nota={st:"idle",rows:[],msg:"",ok:""};
-function katList(){return KAT.filter(function(k){return k!=="Investasi Emas"}).concat(["Gaji","Usaha Lain","Aset","Usaha Tambang"])}
+function katList(){return KAT.filter(function(k){return k!=="Investasi Emas"}).concat(["Gaji","Usaha Lain","Aset","Crypto","Usaha Tambang"])}
 function tglOk(x){return /^\d{4}-\d{2}-\d{2}$/.test(x)}
 
 function prompt(n){
@@ -1510,7 +1510,7 @@ draw();
 /* Cegah dan tandai data ganda untuk Tabungan dan Piutang. Tidak ada data yang diubah tanpa tindakan pengguna. */
 (function(){
 "use strict";
-var TP=["Tabungan","Piutang"],TA=["Tabungan","Piutang","Aset"],izin=null;
+var TP=["Tabungan","Piutang"],TA=["Tabungan","Piutang","Aset","Crypto"],izin=null;
 function kunci(x){return [x.tgl,x.tipe,x.kat,x.nom,String(x.cat||"").trim().toLowerCase()].join("|")}
 function nk(x){return x.jenis+"|"+String(x.nama||"").trim().toLowerCase()}
 function tampil(f,teks){
@@ -1726,7 +1726,7 @@ function ringkasTambang(l){
  });
  return{modal:m,biaya:b,rawat:rw,hasil:hs,aset:a,laba:hs-m-b-rw,ton:t};
 }
-var TA=["Tabungan","Piutang","Aset"],bln=tgl(0).slice(0,7),terpilih=[tgl(0).slice(0,7)],pesan="",daftar=false,katBuka=false;
+var TA=["Tabungan","Piutang","Aset","Crypto"],bln=tgl(0).slice(0,7),terpilih=[tgl(0).slice(0,7)],pesan="",daftar=false,katBuka=false;
 function daftarBulan(){var c={};c[tgl(0).slice(0,7)]=0;S.tx.forEach(function(x){var m=String(x.tgl).slice(0,7);if(/^\d{4}-\d{2}$/.test(m))c[m]=(c[m]||0)+1});var l=Object.keys(c).sort().reverse().map(function(m){return{b:m,n:c[m]}});return l}
 var NM=["Januari","Februari","Maret","April","Mei","Juni","Juli","Agustus","September","Oktober","November","Desember"];
 function bulanAda(){var c={};S.tx.forEach(function(x){var m=String(x.tgl).slice(0,7);if(/^\d{4}-\d{2}$/.test(m))c[m]=1});return Object.keys(c).sort()}
@@ -1757,7 +1757,8 @@ function dari(m){
   pinjam:j(function(x){return x.tipe==="out"&&x.kat==="Piutang"}),
   terima:j(function(x){return x.tipe==="in"&&x.kat==="Piutang"}),
   beli:j(function(x){return x.tipe==="out"&&x.kat==="Aset"}),
-  jual:j(function(x){return x.tipe==="in"&&x.kat==="Aset"}),kat:{}};
+  jual:j(function(x){return x.tipe==="in"&&x.kat==="Aset"}),
+  kriBeli:j(function(x){return x.tipe==="out"&&x.kat==="Crypto"}),kriJual:j(function(x){return x.tipe==="in"&&x.kat==="Crypto"}),kat:{}};
  KAT.forEach(function(k){r.kat[k]=j(function(x){return x.tipe==="out"&&kk(x)===k})});
  return r;
 }
@@ -1784,6 +1785,16 @@ function indikator(h,b){
 function bln0(){return bln}
 
 function ringkasEmas(l,b){var e=emasLap(S.tx),m=l.filter(function(x){return x.usaha==="emas"});return{beli:sum(m.filter(function(x){return x.ej==="beli"}),function(x){return x.nom}),gb:sum(m.filter(function(x){return x.ej==="beli"}),function(x){return x.gram||0}),jual:sum(m.filter(function(x){return x.ej==="jual"}),function(x){return x.nom}),gj:sum(m.filter(function(x){return x.ej==="jual"}),function(x){return x.gram||0}),real:sum(m.filter(function(x){return x.ej==="jual"}),function(x){return e.rl[x.id]||0}),n:m.length}}
+function cryptoRows(h,b){
+ return [["Pembelian crypto periode ini (kas keluar)",b.kriBeli],["Penjualan / penarikan crypto periode ini (kas masuk)",b.kriJual],["Modal posisi crypto saat ini",h.kripModal],["Nilai posisi crypto kini",h.krip],["Untung / rugi belum terealisasi",h.krip-h.kripModal]];
+}
+function cryptoKoin(){return S.kripto.map(function(x){var q=+x.qty||0,m=q*(+x.beli||0),n=q*(+x.kini||0);return [String(x.koin||"").toUpperCase(),String(q).replace(".",","),rpd(x.beli),rpd(x.kini),n,n-m]})}
+function kartuCryptoLap(h,b){
+ var k=cryptoKoin(),pl=h.krip-h.kripModal;
+ return '<div class="card" style="margin-bottom:16px"><h3>Crypto</h3><div class="scroll"><table class="tbl">'+cryptoRows(h,b).map(function(r){return '<tr><td>'+r[0]+'</td><td class="r '+(/untung/i.test(r[0])?(r[1]>=0?"pos":"neg"):"")+'">'+rp(r[1])+'</td></tr>'}).join("")+'</table></div>'+
+  (k.length?'<div class="scroll" style="margin-top:10px"><table class="tbl"><tr><th>Koin</th><th class="r">Jumlah</th><th class="r">Harga beli</th><th class="r">Harga kini</th><th class="r">Nilai kini</th><th class="r">Untung / rugi</th></tr>'+k.map(function(r){return '<tr><td><b>'+esc(r[0])+'</b></td><td class="r">'+esc(r[1])+'</td><td class="r">'+esc(r[2])+'</td><td class="r">'+esc(r[3])+'</td><td class="r">'+rp(r[4])+'</td><td class="r '+(r[5]<0?"neg":"pos")+'">'+rp(r[5])+'</td></tr>'}).join("")+'</table></div>':'<p class="k" style="margin:8px 0 0">Belum ada posisi crypto.</p>')+
+  '<p class="k" style="margin:8px 0 0">Catat pembelian crypto di Transaksi Harian (kategori Crypto) supaya saldo kas ikut berkurang. Pengeluaran Crypto tidak dihitung sebagai pengeluaran biasa, sama seperti Aset.</p></div>';
+}
 function isiLaporanSemua(){
  var h=hit(),b=dari(bln),ind=indikator(h,b);
  var perh=ind.filter(function(x){return x[2]==="Perhatian"}).length;
@@ -1807,6 +1818,7 @@ function isiLaporanSemua(){
  if(rc.length)o+='<div class="card" style="margin-bottom:16px"><h3>Rincian keterangan per proyek tambang</h3><div class="scroll"><table class="tbl"><tr><th>Proyek / status</th><th>Tanggal</th><th>Jenis</th><th>Keterangan</th><th class="r">Nominal</th></tr>'+rc.map(function(r){return '<tr><td>'+esc(r[0])+'</td><td>'+esc(r[1])+'</td><td>'+esc(r[2])+'</td><td>'+esc(r[3])+'</td><td class="r '+(r[4]<0?"neg":"pos")+'">'+(r[4]<0?"-":"+")+rp(Math.abs(r[4]))+'</td></tr>'}).join("")+'</table></div><p class="k" style="margin:8px 0 0">Keterangan sesuai yang diinput di transaksi, dikelompokkan menurut label proyek dan statusnya.</p></div>';
  var re=ringkasEmas(b.t);
  o+='<div class="card" style="margin-bottom:16px"><h3>Investasi Emas</h3><div class="scroll"><table class="tbl">'+[["Pembelian emas ("+String(Math.round(re.gb*10000)/10000).replace(".",",")+" g)",re.beli],["Penjualan emas ("+String(Math.round(re.gj*10000)/10000).replace(".",",")+" g)",re.jual],["Untung / rugi terealisasi periode ini",re.real],["Emas dimiliki kini ("+String(h.emasGram).replace(".",",")+" g), modal sisa",h.emasModal],["Nilai emas kini",h.emasNilai],["Untung / rugi belum terealisasi",h.emasGram>0&&h.emasKini>0?h.emasNilai-h.emasModal:0]].map(function(r){return '<tr><td>'+r[0]+'</td><td class="r '+(/untung/i.test(r[0])?(r[1]>=0?"pos":"neg"):"")+'">'+rp(r[1])+'</td></tr>'}).join("")+'</table></div></div>';
+ o+=kartuCryptoLap(h,b);
  var ap=KAT.filter(function(k){return (S.ang[k]||0)>0||b.kat[k]>0});
  o+='<div class="card" style="margin-bottom:16px"><h3>Anggaran dan realisasi</h3>'+(ap.length?'<div class="scroll"><table class="tbl"><tr><th>Pos</th><th class="r">Batas</th><th class="r">Terpakai</th><th class="r">Sisa</th><th>Status</th></tr>'+ap.map(function(k){
   var bt=(S.ang[k]||0)*b.n,u=b.kat[k],tb=k==="Tabungan",st=tb?(u>=bt&&bt>0?"Target tercapai":"Berjalan"):bt>0?(u>bt?"Perhatian":"Baik"):"Tanpa batas";
@@ -1818,7 +1830,7 @@ function isiLaporanSemua(){
 
 
 /* ---------- Pilihan isi laporan (centang kategori) ---------- */
-var KATLAP=[["kond","Kondisi keuangan"],["ring","Pemasukan dan pengeluaran bulan ini"],["kaya","Posisi kekayaan"],["tpa","Tabungan, Piutang, dan Aset"],["tambang","Usaha Tambang"],["emas","Investasi Emas"],["ang","Anggaran dan realisasi"],["trx","Daftar transaksi"]];
+var KATLAP=[["kond","Kondisi keuangan"],["ring","Pemasukan dan pengeluaran bulan ini"],["kaya","Posisi kekayaan"],["tpa","Tabungan, Piutang, dan Aset"],["tambang","Usaha Tambang"],["emas","Investasi Emas"],["crypto","Crypto"],["ang","Anggaran dan realisasi"],["trx","Daftar transaksi"]];
 var katPilih=KATLAP.map(function(x){return x[0]});
 try{var kt=JSON.parse(localStorage.getItem("jc_lap_kat")||"null");if(Array.isArray(kt)){katPilih=KATLAP.map(function(x){return x[0]}).filter(function(i){return kt.indexOf(i)>-1})}}catch(e){}
 var cetakMode=false;try{cetakMode=localStorage.getItem("jc_lap_cetak")==="1"}catch(e){}
@@ -1831,6 +1843,7 @@ function idKatJudul(t){
  if(t.indexOf("Tabungan, Piutang")===0)return "tpa";
  if(t.indexOf("Usaha Tambang")===0||t.indexOf("Laba per proyek")===0||t.indexOf("Rincian keterangan per proyek")===0)return "tambang";
  if(t.indexOf("Investasi Emas")===0)return "emas";
+ if(t.indexOf("Crypto")===0)return "crypto";
  if(t.indexOf("Anggaran dan")===0)return "ang";
  if(t.indexOf("Daftar transaksi")===0)return "trx";
  return "";
@@ -1885,6 +1898,8 @@ function susun(){
  if(rc.length)S_.push({t:"Rincian keterangan per proyek tambang",ket:"Keterangan sesuai yang diinput di transaksi, dikelompokkan menurut label proyek dan statusnya.",cols:[{h:"Proyek / status"},{h:"Tanggal"},{h:"Jenis"},{h:"Keterangan"},{h:"Nominal",u:1}],rows:rc});
  var re=ringkasEmas(b.t);
  S_.push({t:"Investasi Emas",cols:[{h:"Item"},{h:"Nominal",u:1}],rows:[["Pembelian emas ("+String(Math.round(re.gb*10000)/10000).replace(".",",")+" g)",re.beli],["Penjualan emas ("+String(Math.round(re.gj*10000)/10000).replace(".",",")+" g)",re.jual],["Untung / rugi terealisasi periode ini",re.real],["Emas dimiliki kini ("+String(h.emasGram).replace(".",",")+" g), modal sisa",h.emasModal],["Nilai emas kini",h.emasNilai],["Untung / rugi belum terealisasi",h.emasGram>0&&h.emasKini>0?h.emasNilai-h.emasModal:0]]});
+ S_.push({t:"Crypto",cols:[{h:"Item"},{h:"Nominal",u:1}],rows:cryptoRows(h,b)});
+ if(S.kripto.length)S_.push({t:"Crypto - posisi per koin",cols:[{h:"Koin"},{h:"Jumlah"},{h:"Harga beli"},{h:"Harga kini"},{h:"Nilai kini",u:1},{h:"Untung / rugi",u:1}],rows:cryptoKoin()});
  var ap=KAT.filter(function(k){return (S.ang[k]||0)>0||b.kat[k]>0});
  S_.push({t:"Anggaran dan realisasi",cols:[{h:"Pos"},{h:"Batas",u:1},{h:"Terpakai",u:1},{h:"Sisa",u:1},{h:"Status"}],rows:ap.map(function(k){
   var bt=(S.ang[k]||0)*b.n,u=b.kat[k],tb=k==="Tabungan";
@@ -2539,7 +2554,7 @@ function kartuD(h){
 function dataD(h){
  var e=[];for(var i=5;i>=0;i--){var b=bl(i),m=bulan(b);e.push({bulan:b,pemasukan:m.i,pengeluaran:m.o})}
  return{hariIni:tgl(0),kekayaanBersih:h.nw,targetKekayaan:(S.profil&&S.profil.target)||null,saldoKas:h.saldo,pemasukanBulanIni:h.inB,pengeluaranBulanIni:h.outB,
-  enamBulan:e,pengeluaranPerKategoriBulanIni:h.kat,pengeluaranDiLuarKategoriAnggaran:{usahaTambang_modalDanPerawatan:h.luar.tambang,pembelianAset:h.luar.aset,lainLain:h.luar.lain},batasAnggaran:S.ang||{},utang:h.utang,tabungan:h.tab,piutang:h.piu,asetLain:h.aset+h.asetTx,emas:{gram:h.emasGram,modal:h.emasModal,nilaiSekarang:h.emasNilai,hargaPerGram:h.emasKini},
+  enamBulan:e,pengeluaranPerKategoriBulanIni:h.kat,pengeluaranDiLuarKategoriAnggaran:{usahaTambang_modalDanPerawatan:h.luar.tambang,pembelianAset:h.luar.aset,pembelianCrypto:h.luar.kripto,lainLain:h.luar.lain},batasAnggaran:S.ang||{},utang:h.utang,tabungan:h.tab,piutang:h.piu,asetLain:h.aset+h.asetTx,emas:{gram:h.emasGram,modal:h.emasModal,nilaiSekarang:h.emasNilai,hargaPerGram:h.emasKini},
   crypto:{modal:h.kripModal,nilaiSekarang:h.krip},usahaTambang:{labaRugi:h.laba,asetTambang:h.tmAset}};
 }
 function promptD(d){
@@ -4677,7 +4692,7 @@ function pg(){return (location.hash||"#menu").replace("#","")}
 function hariKe(t){return Math.floor((new Date(tgl(0)+"T00:00:00Z")-new Date(t+"T00:00:00Z"))/86400000)}
 function bln(n){var d=new Date(tgl(0).slice(0,7)+"-01T00:00:00Z");d.setUTCMonth(d.getUTCMonth()-n);return d.toISOString().slice(0,7)}
 function jum(a,f){return a.reduce(function(s,x){return s+f(x)},0)}
-var BUKAN=["Tabungan","Piutang","Investasi Emas"];
+var BUKAN=["Tabungan","Piutang","Investasi Emas","Crypto"];
 function keluar(m){return S.tx.filter(function(x){return x.tipe==="out"&&x.tgl.slice(0,7)===m&&BUKAN.indexOf(x.kat)<0&&!x.usaha}).reduce(function(s,x){return s+x.nom},0)}
 function sehat(){return window.jcDataSehat?window.jcDataSehat():null}
 function rowsProfile(){
