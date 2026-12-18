@@ -529,7 +529,7 @@ document.addEventListener("submit",function(e){
  if(k==="tam"){var id=uid();S.tam.push({id:id,tgl:d.tgl,ton:+d.ton,harga:+d.harga,biaya:+d.biaya||0});
   S.tx.push({id:uid(),ref:id,tgl:d.tgl,tipe:"in",kat:"Usaha Tambang",nom:d.ton*d.harga,cat:"Penjualan "+d.ton+" ton"});
   if(+d.biaya)S.tx.push({id:uid(),ref:id,tgl:d.tgl,tipe:"out",kat:"Lainnya",nom:+d.biaya,cat:"Biaya tambang"})}
- if(k==="kripto"){var kn=d.koin.trim().toUpperCase();S.kripto.push({id:uid(),koin:kn,qty:+d.qty,beli:+d.beli,kini:+d.kini});var mod=+d.total>0?Math.round(+d.total):Math.round(+d.qty*+d.beli);if(d.kas==="on"&&mod>0)S.tx.push({id:uid(),tgl:tgl(0),tipe:"out",kat:"Crypto",nom:mod,cat:"Beli "+kn+" "+(+d.qty)})}
+ if(k==="kripto"){var kn=d.koin.trim().toUpperCase();S.kripto.push({id:uid(),koin:kn,qty:+d.qty,beli:+d.beli,kini:+d.kini});var mod=+d.total>0?Math.round(+d.total):Math.round(+d.qty*+d.beli);if(d.kas==="on"&&mod>0)S.tx.push({id:uid(),tgl:/^\d{4}-\d{2}-\d{2}$/.test(d.tglb||"")?d.tglb:tgl(0),tipe:"out",kat:"Crypto",nom:mod,cat:"Beli "+kn+" "+(+d.qty)+(/^[\w-]{4,40}$/.test(d.oid||"")?" · "+d.oid:"")})}
  save();draw()});
 document.addEventListener("click",function(e){
  if(e.target.closest("[data-open]")){$("#ok").style.display="none";var q=$("#dlg");q.showModal?q.showModal():q.setAttribute("open","");return}
@@ -5710,6 +5710,211 @@ window.addEventListener("hashchange",function(){if(location.hash==="#emas")ambil
 document.addEventListener("visibilitychange",function(){if(!document.hidden&&perlu())ambil(false)});
 setInterval(function(){if(!document.hidden&&perlu())ambil(false)},300000);
 setTimeout(function(){if(perlu())ambil(false)},4500);
+})();
+</script>
+
+<script type="text/jc-app">
+/* Isi dari foto (tanpa AI, gratis): membaca bukti order crypto (mis. Reals) dan nota kasir tambang di HP.
+   Hasil bacaan HANYA mengisi formulir. Tidak ada yang tersimpan sebelum Anda menekan tombol simpan sendiri. */
+(function(){
+"use strict";
+var DIR="lib/ocr/";
+function abs(p){return new URL(p,location.href).href}
+function hh(t){return String(t==null?"":t).replace(/[&<>"']/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]})}
+function rpf(n){return "Rp"+(Math.round(n*100)/100).toLocaleString("id-ID",{maximumFractionDigits:2})}
+function td(){try{return tgl(0)}catch(e){var d=new Date(Date.now()-new Date().getTimezoneOffset()*6e4);return d.toISOString().slice(0,10)}}
+
+/* ---------- mesin baca (Tesseract, berkas disimpan di aplikasi sendiri) ---------- */
+var muat=null,wk=null,tmr=null;
+function pustaka(){
+ if(window.Tesseract)return Promise.resolve();
+ if(muat)return muat;
+ muat=new Promise(function(ok,no){var s=document.createElement("script");s.src=DIR+"tesseract.min.js";s.onload=ok;s.onerror=function(){muat=null;no(new Error("pustaka"))};document.head.appendChild(s)});
+ return muat;
+}
+function mesin(lapor){
+ if(wk)return Promise.resolve(wk);
+ return pustaka().then(function(){
+  return window.Tesseract.createWorker("eng",1,{workerPath:abs(DIR+"worker.min.js"),corePath:abs(DIR),langPath:abs(DIR.replace(/\/$/,"")),gzip:false,workerBlobURL:false,
+   logger:function(m){if(lapor&&m&&typeof m.progress==="number")lapor(m.status,m.progress)}});
+ }).then(function(w){wk=w;return w});
+}
+function istirahat(){clearTimeout(tmr);tmr=setTimeout(function(){if(wk){try{wk.terminate()}catch(e){}wk=null}},180000)}
+/* perkecil foto besar agar cepat; layar HP dibiarkan */
+function siapkan(file){
+ return new Promise(function(ok,no){
+  var u=URL.createObjectURL(file),im=new Image();
+  im.onload=function(){var w=im.naturalWidth,h=im.naturalHeight,m=Math.max(w,h),k=m>2200?2200/m:1,c=document.createElement("canvas");c.width=Math.round(w*k);c.height=Math.round(h*k);var x=c.getContext("2d");x.drawImage(im,0,0,c.width,c.height);URL.revokeObjectURL(u);ok(c)};
+  im.onerror=function(){URL.revokeObjectURL(u);no(new Error("gambar"))};im.src=u;
+ });
+}
+if(!document.getElementById("ocrCss")){var cs=document.createElement("style");cs.id="ocrCss";cs.textContent="[data-ocrfill]{outline:2px solid #D4A017;outline-offset:1px}";document.head.appendChild(cs)}
+var LBL={"loading tesseract core":"Menyiapkan pembaca","initializing tesseract":"Menyiapkan pembaca","loading language traineddata":"Mengunduh kamus huruf (sekali saja)","initializing api":"Menyiapkan pembaca","recognizing text":"Membaca foto"};
+function baca(file,lapor){
+ return siapkan(file).then(function(c){return mesin(lapor).then(function(w){return w.recognize(c)})}).then(function(r){istirahat();return String(r&&r.data&&r.data.text||"")});
+}
+window.jcBacaFoto=baca;
+
+/* ---------- angka gaya Indonesia ---------- */
+/* "46.318"->46318, "0,00115563"->0.00115563, "1,09"->1.09, "1.250.000,00"->1250000, "1,250,000"->1250000 */
+function angka(t){
+ var s=String(t||"").replace(/[^\d.,]/g,"");if(!/\d/.test(s))return 0;
+ s=s.replace(/^[.,]+|[.,]+$/g,"");
+ var d=s.lastIndexOf(","),t2=s.lastIndexOf(".");
+ if(d>=0&&t2>=0){if(d>t2)s=s.replace(/\./g,"").replace(",",".");else s=s.replace(/,/g,"");}
+ else if(d>=0){s=/^\d{1,3}(,\d{3})+$/.test(s)&&!/^0,/.test(s)?s.replace(/,/g,""):s.replace(/,/g,".");}
+ else if(t2>=0){s=/^\d{1,3}(\.\d{3})+$/.test(s)?s.replace(/\./g,""):s;}
+ var v=parseFloat(s);return isFinite(v)?v:0;
+}
+var BLN={jan:1,feb:2,mar:3,apr:4,mei:5,may:5,jun:6,jul:7,agu:8,ags:8,aug:8,sep:9,okt:10,oct:10,nov:11,des:12,dec:12};
+function iso(y,m,d){y=+y;if(y<100)y+=2000;m=+m;d=+d;if(!(y>2000&&y<2100&&m>=1&&m<=12&&d>=1&&d<=31))return "";return y+"-"+(m<10?"0":"")+m+"-"+(d<10?"0":"")+d}
+function cariTgl(t){
+ var m,r;
+ if((m=/(\d{1,2})\s+([A-Za-z]{3})[a-z]*\.?\s+(\d{4})/.exec(t))&&BLN[m[2].toLowerCase()])return iso(m[3],BLN[m[2].toLowerCase()],m[1]);
+ if((m=/\b(20\d\d)[-\/.](\d{1,2})[-\/.](\d{1,2})\b/.exec(t)))return iso(m[1],m[2],m[3]);
+ if((m=/\b(\d{1,2})[-\/.](\d{1,2})[-\/.](\d{2,4})\b/.exec(t))&&(r=iso(m[3],m[2],m[1])))return r;
+ return "";
+}
+
+/* ---------- bukti order crypto ---------- */
+function urCrypto(teks){
+ var t=String(teks).replace(/[|]/g," "),L=t.split(/\n/).map(function(x){return x.trim()}).filter(Boolean),all=L.join("\n"),o={sisi:"",koin:"",qty:0,total:0,harga:0,biaya:0,tgl:"",oid:""},m;
+ if((m=/\b(Beli|Jual|Buy|Sell)\s+([A-Z][A-Z0-9]{1,9})\b/.exec(all))){o.sisi=/^(Beli|Buy)$/i.test(m[1])?"beli":"jual";o.koin=m[2]}
+ if(!o.sisi&&(m=/Order\s*[-–]\s*(Beli|Jual)/i.exec(all)))o.sisi=m[1].toLowerCase();
+ var lab=function(re){for(var i=0;i<L.length;i++){var x=re.exec(L[i]);if(x)return x}return null};
+ var td_=all.match(/Total\s*Diterima\s*:?\s*([\d.,]+)\s*([A-Z][A-Z0-9]{1,9})/g)||[];
+ td_.forEach(function(s){var x=/([\d.,]+)\s*([A-Z][A-Z0-9]{1,9})/.exec(s);if(x&&x[2]!=="IDR"&&!o.qty){o.qty=angka(x[1]);if(!o.koin)o.koin=x[2]}});
+ if(!o.qty){for(var i=0;i<L.length;i++){var x=/^([\d.,]+)\s*([A-Z][A-Z0-9]{1,9})$/.exec(L[i]);if(x&&x[2]!=="IDR"&&(!o.koin||x[2]===o.koin)){o.qty=angka(x[1]);o.koin=o.koin||x[2];break}}}
+ if((m=lab(/Order\s*Terisi\s*:?\s*([\d.,]+)\s*IDR/i)))o.total=angka(m[1]);
+ if((m=lab(/Harga\s*Rata[\s-]*rata\s*:?\s*([\d.,]+)\s*IDR/i)))o.harga=angka(m[1]);
+ if((m=lab(/Biaya\s*Transaksi\s*:?\s*-?\s*([\d.,]+)\s*IDR/i)))o.biaya=angka(m[1]);
+ if(!o.total&&(m=lab(/Jumlah\s*Order\s*:?\s*([\d.,]+)\s*IDR/i))&&!/Sisa\s*Order/i.test(all))o.total=angka(m[1]);
+ if((m=lab(/ID\s*Order\s*:?\s*([A-Za-z0-9][\w-]{4,40})/i)))o.oid=m[1].replace(/\.+$/,"");
+ var ts=lab(/Order\s*Selesai\s*(\d.*)$/i)||lab(/Order\s*Dibuat\s*(\d.*)$/i);o.tgl=cariTgl(ts?ts[1]:all);
+ o.koin=String(o.koin||"").toUpperCase().slice(0,12);
+ return o;
+}
+/* ---------- nota kasir ---------- */
+function urNota(teks){
+ var L=String(teks).split(/\n/).map(function(x){return x.replace(/\s+/g," ").trim()}).filter(Boolean),o={toko:"",total:0,tgl:cariTgl(teks),yakin:false},best=-1;
+ for(var i=0;i<Math.min(L.length,4);i++){var s=L[i].replace(/[^A-Za-z0-9 .&'-]/g,"").trim();if(/[A-Za-z]{3}/.test(s)&&!/(jl\.?|jalan|telp|tel|hp|wa|no\.|npwp|struk|nota|tanggal|kasir)/i.test(s)){o.toko=s.slice(0,40);break}}
+ var nil=function(s){var a=s.match(/(?:Rp\.?\s*)?\d[\d.,]*\d|\d/g)||[];var v=a.map(angka).filter(function(x){return x>=100});return v.length?v[v.length-1]:0};
+ var PR=[[/grand\s*total|total\s*bayar|total\s*belanja|total\s*harga|jumlah\s*bayar|total\s*tagihan/i,3],[/(^|\s)total(\s|:|$)/i,2],[/(^|\s)jumlah(\s|:|$)/i,1]];
+ L.forEach(function(s,i){
+  if(/sub\s*total|kembali|tunai|cash|change|disc|diskon|hemat|ppn\s*\d|item|qty/i.test(s)&&!/grand/i.test(s))return;
+  PR.forEach(function(p){if(p[0].test(s)){var v=nil(s);if(!v&&L[i+1])v=nil(L[i+1]);if(v&&(p[1]>best||(p[1]===best&&v>o.total))){best=p[1];o.total=v}}});
+ });
+ o.yakin=best>=1;
+ if(!o.total){var mx=0;L.forEach(function(s){if(/kembali|tunai|cash|change|telp|npwp|no\b/i.test(s))return;var v=nil(s);if(v>mx&&v<1e11)mx=v});o.total=mx}
+ return o;
+}
+window.jcUraiOrder=urCrypto;window.jcUraiNota=urNota;window.jcAngkaId=angka;
+
+/* ---------- harga pasar dari harga otomatis (bila ada) ---------- */
+function hargaLive(c){try{var o=JSON.parse(localStorage.getItem("jc_live")||"{}"),x=o.h&&o.h[String(c).toUpperCase()];return x&&x.p>0?x.p:0}catch(e){return 0}}
+
+/* ---------- keadaan ---------- */
+var K={isi:null,msg:"",st:"",n:0},T={isi:null,msg:"",st:"",n:0};
+function tombol(kind,st){
+ var b=st.st==="baca";
+ return '<div id="ocr_'+kind+'" style="margin:0 0 12px;padding:10px 12px;border:1px dashed var(--line,#e5dcc0);border-radius:12px">'+
+ '<div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center"><button class="btn sm" type="button" data-ocr="'+kind+':kamera"'+(b?" disabled":"")+'>📷 Foto</button><button class="btn line sm" type="button" data-ocr="'+kind+':galeri"'+(b?" disabled":"")+'>🖼️ Galeri</button>'+
+ (st.isi&&!b?'<button class="btn line sm" type="button" data-ocr="'+kind+':batal">Kosongkan isian</button>':'')+
+ '<span class="k" style="font-size:.78rem;flex:1 1 160px">'+(kind==="kr"?"Isi otomatis dari tangkapan layar bukti order (mis. Reals).":"Isi otomatis dari foto nota kasir.")+' Tanpa AI, gratis. Periksa dulu sebelum menyimpan.</span></div>'+
+ '<input id="ocr_'+kind+'K" type="file" accept="image/*" capture="environment" hidden><input id="ocr_'+kind+'G" type="file" accept="image/*" hidden>'+
+ '<div id="ocr_'+kind+'M" role="status" class="k" style="margin:'+(st.msg?"8px":"0")+' 0 0;line-height:1.55">'+st.msg+'</div></div>';
+}
+/* sisipkan nilai ke dalam formulir (tetap ada walau halaman digambar ulang) */
+function isiForm(html,sel,vals){
+ var a=html.indexOf(sel);if(a<0)return html;var b=html.indexOf("</form>",a);if(b<0)return html;
+ var f=html.slice(a,b);
+ Object.keys(vals).forEach(function(n){var v=vals[n];if(v===""||v==null)return;
+  f=f.replace(new RegExp('(<input[^>]*name="'+n+'")([^>]*?)( value="[^"]*")?([^>]*>)'),function(m,p1,p2,p3,p4){return p1+p2.replace(/ value="[^"]*"/,"")+' value="'+hh(v)+'" data-ocrfill'+p4.replace(/ value="[^"]*"/,"")})});
+ return html.slice(0,a)+f+html.slice(b);
+}
+
+/* ---------- Crypto ---------- */
+var vk0=V.kripto;
+V.kripto=function(h){
+ var s=vk0(h),sel='<form class="form" data-f="kripto"';
+ if(s.indexOf(sel)<0)return s;
+ var tg=(K.isi&&K.isi.tglb)||td();
+ s=s.replace(/(<form class="form" data-f="kripto"[\s\S]*?)(<label>Harga kini)/,function(m,a,b){return a+'<label>Tanggal beli<input name="tglb" type="date" value="'+tg+'"></label>'+b});
+ s=s.replace(sel,tombol("kr",K)+sel);
+ if(K.isi){
+  s=isiForm(s,sel,{koin:K.isi.koin,qty:K.isi.qty,beli:K.isi.beli,total:K.isi.total,kini:K.isi.kini});
+  s=s.replace(/(<form class="form" data-f="kripto"[^>]*>)/,'$1<input type="hidden" name="oid" value="'+hh(K.isi.oid||"")+'">');
+ }
+ return s;
+};
+function nf(v,dp){var p=Math.pow(10,dp);return String(Math.round(v*p)/p)}
+function prosesKr(o){
+ var w=[];
+ if(o.sisi==="jual"){K.isi=null;K.msg='<b>Ini bukti penjualan.</b> Formulir ini untuk pembelian. Untuk mencatat penjualan, tekan <b>Tandai terjual</b> pada posisi '+hh(o.koin||"")+' di Prospek crypto'+(o.harga?' dengan harga jual '+rpf(o.harga):'')+'.';return}
+ if(!o.koin)w.push("nama koin");if(!(o.qty>0))w.push("jumlah koin");if(!(o.total>0))w.push("uang yang keluar");
+ var beli=o.qty>0&&o.total>0?o.total/o.qty:(o.harga||0);
+ var dp=beli>=1000?0:beli>=1?5:8;
+ var kini=hargaLive(o.koin)||o.harga||beli;
+ K.isi={koin:o.koin,qty:o.qty>0?String(o.qty):"",total:o.total>0?String(Math.round(o.total)):"",beli:beli>0?nf(beli,dp):"",kini:kini>0?nf(kini,kini>=1000?0:6):"",tglb:o.tgl||td(),oid:o.oid};
+ var dup=o.oid&&S.tx.some(function(x){return String(x.cat||"").indexOf(o.oid)>=0});
+ var beda=o.harga&&beli&&Math.abs(beli-o.harga)/o.harga>0.05;
+ K.msg=(w.length?'<b class="neg">Belum terbaca: '+w.join(", ")+'.</b> Isi sendiri yang kosong.<br>':'<b>Terbaca dari foto:</b><br>')+
+  (o.koin?'Koin <b>'+hh(o.koin)+'</b>':'')+(o.qty>0?' · jumlah <b>'+o.qty.toLocaleString("id-ID",{maximumFractionDigits:10})+'</b>':'')+(o.total>0?' · uang keluar <b>'+rpf(o.total)+'</b>':'')+(o.biaya?' (termasuk biaya '+rpf(o.biaya)+')':'')+(o.tgl?' · tanggal <b>'+hh(o.tgl)+'</b>':'')+
+  (beli>0?'<br>Harga beli dihitung: uang keluar ÷ jumlah = <b>Rp'+beli.toLocaleString("id-ID",{maximumFractionDigits:dp})+'</b> per koin.':'')+
+  (beda?'<br><b class="neg">Perhatian:</b> harga ini berbeda jauh dari harga rata-rata di bukti ('+rpf(o.harga)+'). Periksa jumlah koinnya.':'')+
+  (dup?'<br><b class="neg">Order '+hh(o.oid)+' sepertinya sudah pernah dicatat.</b> Jangan simpan dua kali.':'')+
+  '<br>Kotak berbingkai emas = hasil bacaan. Periksa, lalu tekan <b>Tambah posisi</b>.';
+}
+
+/* ---------- Usaha Tambang ---------- */
+var vt0=V.tambang;
+V.tambang=function(h){
+ var s=vt0(h),sel='<form class="form" data-f="tmb"';
+ if(s.indexOf(sel)<0)return s;
+ s=s.replace(sel,tombol("tm",T)+sel);
+ if(T.isi)s=isiForm(s,sel,{tgl:T.isi.tgl,cat:T.isi.cat,nom:T.isi.nom});
+ return s;
+};
+function prosesTm(o){
+ T.isi={tgl:o.tgl||"",cat:o.toko?("Nota "+o.toko).slice(0,100):"",nom:o.total>0?String(Math.round(o.total)):""};
+ var w=[];if(!o.total)w.push("total");if(!o.tgl)w.push("tanggal");
+ T.msg=(w.length?'<b class="neg">Belum terbaca: '+w.join(", ")+'.</b> Isi sendiri yang kosong.<br>':'<b>Terbaca dari nota:</b><br>')+
+  (o.toko?'Toko <b>'+hh(o.toko)+'</b>':'')+(o.total?' · total <b>'+rpf(o.total)+'</b>':'')+(o.tgl?' · tanggal <b>'+hh(o.tgl)+'</b>':'')+
+  (o.total&&!o.yakin?'<br><b class="neg">Perhatian:</b> tulisan "TOTAL" tidak ditemukan, jadi yang diambil angka terbesar di nota. Cocokkan dengan nota.':'')+
+  '<br>Pilih <b>Jenis</b> yang sesuai (modal pengolahan, aset, dan seterusnya), ubah catatan bila perlu, lalu tekan <b>Catat</b>.';
+}
+
+/* ---------- jalannya ---------- */
+function st(kind){return kind==="kr"?K:T}
+function tulis(kind,html){var el=document.getElementById("ocr_"+kind+"M");if(el){el.innerHTML=html;el.style.margin="8px 0 0"}}
+document.addEventListener("click",function(ev){
+ var b=ev.target.closest&&ev.target.closest("[data-ocr]");if(!b)return;
+ var p=b.dataset.ocr.split(":"),kind=p[0],a=p[1],s=st(kind);
+ if(a==="kamera"||a==="galeri"){var i=document.getElementById("ocr_"+kind+(a==="kamera"?"K":"G"));if(i)i.click()}
+ if(a==="batal"){s.isi=null;s.msg="";draw()}
+});
+document.addEventListener("change",function(ev){
+ var t=ev.target;if(!t||!/^ocr_(kr|tm)[KG]$/.test(t.id||""))return;
+ var kind=t.id.slice(4,6),s=st(kind),file=t.files&&t.files[0];t.value="";if(!file)return;
+ if(!/^image\//.test(file.type||"image/")){s.msg='<b class="neg">Berkas ini bukan gambar.</b>';draw();return}
+ s.st="baca";s.msg="Membaca foto…";draw();
+ var akhir="";
+ baca(file,function(stat,pr){var l=LBL[stat]||"Memproses";var x=l+"… "+Math.round(pr*100)+"%";if(x!==akhir){akhir=x;tulis(kind,x)}})
+ .then(function(teks){
+  s.st="";
+  if(!/\d/.test(teks)){s.isi=null;s.msg='<b class="neg">Tidak ada angka yang terbaca.</b> Pastikan foto terang, tegak, dan tidak buram.';return}
+  if(kind==="kr")prosesKr(urCrypto(teks));else prosesTm(urNota(teks));
+ })
+ .catch(function(e){s.st="";s.msg='<b class="neg">Foto tidak bisa dibaca'+(navigator.onLine?'':' (pemakaian pertama perlu internet untuk mengunduh pembaca)')+'.</b> Coba lagi atau isi manual.'})
+ .then(function(){draw();var el=document.getElementById("ocr_"+kind);if(el&&el.scrollIntoView)el.scrollIntoView({block:"start",behavior:"smooth"})});
+});
+/* setelah tersimpan: kosongkan isian. Gagal tersimpan: isian tetap. */
+window.addEventListener("submit",function(ev){
+ var f=ev.target,kind=f&&f.matches&&(f.matches('[data-f="kripto"]')?"kr":f.matches('[data-f="tmb"]')?"tm":"");if(!kind)return;
+ var s=st(kind);if(!s.isi)return;
+ var n0=S.tx.length,k0=S.kripto.length;
+ setTimeout(function(){var jadi=kind==="kr"?S.kripto.length>k0:S.tx.length>n0;if(jadi){s.isi=null;s.msg="✅ Tersimpan.";draw()}},0);
+},true);
 })();
 </script>
 
