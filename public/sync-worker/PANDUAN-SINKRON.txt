@@ -18,6 +18,6 @@ LANGKAH (sekali saja, +- 10 menit)
 
 BAGAIMANA JIKA BERBEDA?
 - Perangkat lain lebih baru dan perangkat ini belum berubah: muncul bilah "Ada data lebih baru" > Ambil dari server.
-- Kedua sisi berubah: muncul bilah konflik. Pilih Ambil dari server (data perangkat ini tertimpa) atau Kirim data ini (data server tertimpa). Tidak ada penggabungan otomatis, jadi sebelum memilih, unduh cadangan.
+- Kedua sisi berubah: muncul bilah konflik. Pilih Gabungkan (disarankan): transaksi kedua sisi digabung satu per satu. Atau Ambil dari server / Kirim data ini (salah satu tertimpa).
 - Offline: perubahan menunggu, terkirim saat online.
 Catatan: jika kata sandi diganti di satu perangkat, kirim ulang, lalu di perangkat lain "Ambil dari server" dan masukkan kata sandi baru.

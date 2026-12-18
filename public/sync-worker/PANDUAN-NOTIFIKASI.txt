@@ -1,0 +1,17 @@
+NOTIFIKASI SAAT APLIKASI DITUTUP (opsional, gratis)
+
+Cara kerja: Worker sinkron Anda (jc-sync) memeriksa harga Crypto tiap 5 menit. Jika alarm harga atau Jadwal Entry/Exit tercapai, Worker mengirim notifikasi ke HP walau aplikasi ditutup.
+Server hanya menerima: nama koin, arah (naik/turun), dan harga target. Tidak ada data keuangan lain. Alarm emas tetap manual.
+
+LANGKAH (sekali saja, +- 5 menit)
+1. dash.cloudflare.com > Workers & Pages > jc-sync > Edit code. Hapus isi lama, tempel seluruh isi worker.js terbaru (v4), lalu Deploy.
+   (Pengaturan, KV, SYNC_TOKEN dan ALLOW_ORIGIN tidak berubah.)
+2. Worker jc-sync > Settings > Trigger Events > Add > Cron Triggers. Isi: */5 * * * *  > Add.
+3. Di aplikasi: Pengaturan > kartu "Notifikasi saat aplikasi ditutup" > Aktifkan > Izinkan > Kirim uji.
+4. Tutup aplikasi, notifikasi uji akan muncul beberapa detik kemudian.
+
+CATATAN
+- Alarm baru yang Anda buat otomatis ikut dikirim ke Worker.
+- Setelah alarm tercapai, notifikasi dikirim sekali. Jika harga keluar dari batas lalu mencapai lagi, dikirim lagi.
+- Harga diambil dari CoinGecko (gratis). Jika CoinGecko membatasi, pengecekan berikutnya (5 menit lagi) mencoba lagi.
+- Matikan kapan saja lewat tombol Matikan.

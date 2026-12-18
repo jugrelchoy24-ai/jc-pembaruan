@@ -305,6 +305,14 @@ window.JCENC={
   if(!blob||!blob.ct||!blob.iv||!blob.s)return Promise.reject(new Error("format"));
   return buka(blob,pw).then(function(r){return r.data||{}})
  },
+ baca:function(teks,pw){
+  var blob;try{blob=JSON.parse(teks)}catch(e){return Promise.reject(new Error("format"))}
+  if(!blob||!blob.ct||!blob.iv||!blob.s)return Promise.reject(new Error("format"));
+  if(st.aktif&&st.key&&b64(st.salt)===blob.s){
+   return crypto.subtle.decrypt({name:"AES-GCM",iv:ub64(blob.iv)},st.key,ub64(blob.ct)).then(function(pt){return JSON.parse(dec.decode(pt))||{}}).catch(function(){return pw?buka(blob,pw).then(function(r){return r.data||{}}):Promise.reject(new Error("butuh sandi"))})
+  }
+  return pw?buka(blob,pw).then(function(r){return r.data||{}}):Promise.reject(new Error("butuh sandi"))
+ },
  pulihkan:function(teks,pw){
   var blob;try{blob=JSON.parse(teks)}catch(e){return Promise.reject(new Error("format"))}
   if(!blob||!blob.ct||!blob.iv||!blob.s)return Promise.reject(new Error("format"));
@@ -4106,7 +4114,71 @@ document.addEventListener("click",function(e){
 (function(){
 "use strict";
 if(!window.__jcShim||!window.JCENC)return;
-var KEY="jc_sync",tmr=null,sedang=false;
+var KEY="jc_sync",tmr=null,sedang=false,ver=0;
+/* ---- penggabungan 3 arah per transaksi ---- */
+var MG=(function(){
+/* Penggabungan 3 arah per transaksi (per item). Murni fungsi: tidak menyentuh penyimpanan. */
+var SEK=["neraca","tx","tam","kripto"],OBJ=["profil","ang","k3","foto"];
+function sj(o){if(o===undefined||o===null)return "null";if(typeof o!=="object")return JSON.stringify(o);if(Array.isArray(o))return "["+o.map(sj).join(",")+"]";return "{"+Object.keys(o).sort().filter(function(k){return o[k]!==undefined}).map(function(k){return JSON.stringify(k)+":"+sj(o[k])}).join(",")+"}"}
+function hs(t){var h1=0xdeadbeef,h2=0x41c6ce57;for(var i=0;i<t.length;i++){var c=t.charCodeAt(i);h1=Math.imul(h1^c,2654435761);h2=Math.imul(h2^c,1597334677)}h1=Math.imul(h1^(h1>>>16),2246822507)^Math.imul(h2^(h2>>>13),3266489909);h2=Math.imul(h2^(h2>>>16),2246822507)^Math.imul(h1^(h1>>>13),3266489909);return (4294967296*(2097151&h2)+(h1>>>0)).toString(36)}
+function adaId(a){return Array.isArray(a)&&a.length>0&&a.every(function(x){return x&&typeof x==="object"&&!Array.isArray(x)&&typeof x.id==="string"&&x.id})&&new Set(a.map(function(x){return x.id})).size===a.length}
+function adaMap(o){return o&&typeof o==="object"&&!Array.isArray(o)}
+/* uraikan keadaan menjadi unit: kunci -> nilai, plus urutan kunci dan wadah */
+function urai(s){
+ var u={},ord=[],wadah={};
+ function put(k,v){u[k]=v;ord.push(k)}
+ SEK.forEach(function(sc){wadah["S|"+sc]=1;(Array.isArray(s[sc])?s[sc]:[]).forEach(function(x,i){put("S|"+sc+"|"+(x&&x.id?x.id:"#"+i),x)})});
+ OBJ.forEach(function(sc){var o=s[sc];if(!adaMap(o))return;wadah["O|"+sc]=1;Object.keys(o).forEach(function(k){put("O|"+sc+"|"+k,o[k])})});
+ var e=s.ext;if(adaMap(e))Object.keys(e).forEach(function(k){var v=e[k];if(k==="log")return;
+  if(adaId(v)){wadah["E|"+k]=1;v.forEach(function(x){put("E|"+k+"|"+x.id,x)})}
+  else if(adaMap(v)&&Object.keys(v).length&&k!=="set"){wadah["M|"+k]=1;Object.keys(v).forEach(function(q){put("M|"+k+"|"+q,v[q])})}
+  else put("V|"+k,v)});
+ return {u:u,ord:ord,wadah:wadah};
+}
+function jejak(s){var r=urai(s),b={};Object.keys(r.u).forEach(function(k){b[k]=hs(sj(r.u[k]))});return b}
+/* local, remote, base(jejak atau null) -> {state, info} */
+function gabung(L,R,base){
+ var a=urai(L),b=urai(R),kon=0,tambahL=0,tambahR=0,hapusL=0,hapusR=0,ambilR=0;
+ var kunci=[],ada={};a.ord.concat(b.ord).forEach(function(k){if(!ada[k]){ada[k]=1;kunci.push(k)}});
+ var m={};
+ kunci.forEach(function(k){
+  var inL=k in a.u,inR=k in b.u,hl=inL?hs(sj(a.u[k])):null,hr=inR?hs(sj(b.u[k])):null,hb=base&&(k in base)?base[k]:null;
+  if(inL&&inR){
+   if(hl===hr){m[k]=a.u[k];return}
+   if(hb!==null&&hl===hb){m[k]=b.u[k];ambilR++;return}
+   if(hb!==null&&hr===hb){m[k]=a.u[k];return}
+   m[k]=a.u[k];kon++;return;
+  }
+  if(inL){
+   if(hb!==null&&hl===hb){hapusR++;return}   /* dihapus di server, tidak diubah di sini: ikut hapus */
+   m[k]=a.u[k];tambahL++;return;
+  }
+  if(hb!==null&&hr===hb){hapusL++;return}      /* dihapus di sini, tidak diubah di server: tetap terhapus */
+  m[k]=b.u[k];tambahR++;
+ });
+ var out=JSON.parse(JSON.stringify(L));
+ var lg=[],sd={};[L.ext&&L.ext.log,R.ext&&R.ext.log].forEach(function(l){(Array.isArray(l)?l:[]).forEach(function(x){var k=sj(x);if(!sd[k]){sd[k]=1;lg.push(x)}})});
+ lg.sort(function(p,q){return String(q&&q.t||"").localeCompare(String(p&&p.t||""))});if(lg.length>150)lg.length=150;
+ var wd={};Object.keys(a.wadah).concat(Object.keys(b.wadah)).forEach(function(w){wd[w]=1});
+ Object.keys(wd).forEach(function(w){
+  var p=w.split("|"),t=p[0],n=p[1],isi=kunci.filter(function(k){return k.indexOf(w+"|")===0&&(k in m)});
+  if(t==="S"){out[n]=isi.map(function(k){return m[k]})}
+  else if(t==="O"){var o={};isi.forEach(function(k){o[k.slice(w.length+1)]=m[k]});out[n]=o}
+  else{out.ext=adaMap(out.ext)?out.ext:{};
+   if(t==="E")out.ext[n]=isi.map(function(k){return m[k]});
+   else{var o2={};isi.forEach(function(k){o2[k.slice(w.length+1)]=m[k]});out.ext[n]=o2}}
+ });
+ kunci.forEach(function(k){if(k.indexOf("V|")===0&&(k in m)){out.ext=adaMap(out.ext)?out.ext:{};out.ext[k.slice(2)]=m[k]}});
+ /* nilai tunggal yang tidak ada di server dan tidak diubah di sini tetap; yang dihapus server ikut hilang */
+ kunci.forEach(function(k){if(k.indexOf("V|")===0&&!(k in m)&&out.ext)delete out.ext[k.slice(2)]});
+ if(adaMap(out.ext)&&(L.ext&&L.ext.log||R.ext&&R.ext.log))out.ext.log=lg;
+ return {state:out,info:{konflik:kon,tambahLokal:tambahL,tambahServer:tambahR,hapusDariServer:hapusR,hapusDiSini:hapusL,diambilServer:ambilR}};
+}
+
+return {gabung:gabung,jejak:jejak};
+})();
+function stLokal(){try{var t=localStorage.getItem("jc_fin");return t?JSON.parse(t):null}catch(e){return null}}
+function jejakLokal(){try{var o=stLokal();return o?MG.jejak(o):null}catch(e){return null}}
 function cfg(){try{return JSON.parse(localStorage.getItem(KEY)||"null")||{}}catch(e){return{}}}
 function simpanCfg(c){try{localStorage.setItem(KEY,JSON.stringify(c))}catch(e){}}
 function siap(c){c=c||cfg();return !!(c.url&&c.token)}
@@ -4117,34 +4189,35 @@ function bar(html){var b=document.getElementById("jcSyncBar");if(!html){if(b)b.r
  if(!b){b=document.createElement("div");b.id="jcSyncBar";b.setAttribute("role","alert");b.style.cssText="position:fixed;left:8px;right:8px;bottom:8px;z-index:9990;background:#0A0A0A;color:#F5EFD8;border:1.5px solid #D4A017;border-radius:12px;padding:12px 14px;font:500 14px system-ui,sans-serif;box-shadow:0 6px 24px rgba(0,0,0,.4)";document.body.appendChild(b)}
  b.innerHTML=html}
 function tombol(a,t,p){return '<button type="button" data-sync="'+a+'" style="margin:8px 8px 0 0;padding:8px 14px;border-radius:999px;border:'+(p?'0':'1.5px solid #D4A017')+';background:'+(p?'linear-gradient(135deg,#F6DC7A,#C99A1E)':'transparent')+';color:'+(p?'#111':'#F2CE5B')+';font-weight:700">'+t+'</button>'}
-function konflik(info,tipe){bar((tipe==="baru"?'<b>Ada data lebih baru dari perangkat lain</b> (rev '+info.rev+', '+wkt(info.updated)+').':'<b>Data di perangkat ini dan di server berbeda</b> (server rev '+info.rev+', '+wkt(info.updated)+').')+'<br>'+(tipe==="baru"?'Terapkan untuk memakai data tersebut di perangkat ini.':'Pilih salah satu. Yang tidak dipilih akan tertimpa.')+'<br>'+tombol("ambil","Ambil dari server",tipe==="baru")+(tipe==="baru"?tombol("nanti","Nanti"):tombol("kirim","Kirim data ini (timpa server)")+tombol("nanti","Nanti")))}
+function konflik(info,tipe){bar((tipe==="baru"?'<b>Ada data lebih baru dari perangkat lain</b> (rev '+info.rev+', '+wkt(info.updated)+').':'<b>Data di perangkat ini dan di server berbeda</b> (server rev '+info.rev+', '+wkt(info.updated)+').')+'<br>'+(tipe==="baru"?'Terapkan untuk memakai data tersebut di perangkat ini.':'Disarankan: <b>Gabungkan</b>. Transaksi dari kedua perangkat digabung satu per satu, tidak ada yang hilang.')+'<br>'+(tipe==="baru"?tombol("ambil","Ambil dari server",true):tombol("gabung","Gabungkan (disarankan)",true)+tombol("ambil","Ambil dari server")+tombol("kirim","Kirim data ini (timpa server)"))+tombol("nanti","Nanti"))}
 /* ---- operasi ---- */
 function status(t,bad){var m=document.getElementById("syncMsg");if(m){m.textContent=t;m.className="k "+(bad?"neg":"pos")}}
 function dorong(paksa){
  var c=cfg();if(!siap(c)||!JCENC.aktif()||sedang)return Promise.resolve();
  var blob=JCENC.cadangan();if(!blob)return Promise.resolve();
- sedang=true;
+ sedang=true;var v0=ver,jj=jejakLokal();
  return req(c,"PUT",{rev:paksa?paksa.rev:(c.rev||0),blob:blob}).then(function(x){
   sedang=false;
-  if(x.ok){c=cfg();c.rev=x.d.rev;c.pushed=x.d.updated;c.dirty=false;simpanCfg(c);bar("");status("Tersinkron: rev "+x.d.rev+", "+wkt(x.d.updated));ikon();return}
+  if(x.ok){c=cfg();c.rev=x.d.rev;c.pushed=x.d.updated;c.dirty=(ver!==v0);if(jj)c.base=jj;simpanCfg(c);if(c.dirty)jadwal();bar("");status("Tersinkron: rev "+x.d.rev+", "+wkt(x.d.updated));ikon();return}
   if(x.s===409){konflik(x.d,"konflik");return}
   status("Gagal sinkron: "+(x.d.error||x.s),true)
  }).catch(function(){sedang=false;status("Tidak ada koneksi. Akan dicoba lagi.",true)})
 }
-function jadwal(){var c=cfg();if(!siap(c))return;c.dirty=true;simpanCfg(c);clearTimeout(tmr);tmr=setTimeout(function(){dorong()},4000)}
+function jadwal(){var c=cfg();if(!siap(c))return;ver++;c.dirty=true;simpanCfg(c);clearTimeout(tmr);tmr=setTimeout(function(){dorong()},4000)}
 function cek(){
  var c=cfg();if(!siap(c)||!JCENC.aktif())return;
  req(c,"GET",null,"?meta=1").then(function(x){
   if(!x.ok)return;var d=x.d,loc=c.rev||0;
   if(d.rev>loc){if(c.dirty)konflik(d,"konflik");else konflik(d,"baru")}
   else if(c.dirty){dorong()}
+  else if(d.rev===loc&&!c.base){var jb=jejakLokal();if(jb){c=cfg();c.base=jb;simpanCfg(c)}}
  }).catch(function(){})
 }
 function ambil(sandi){
  var c=cfg();return req(c,"GET").then(function(x){
   if(!x.ok)throw new Error(x.d.error||("Kesalahan "+x.s));
   if(!x.d.blob)throw new Error("Server masih kosong.");
-  return JCENC.terapkan(x.d.blob,sandi).then(function(){var c2=cfg();c2.rev=x.d.rev;c2.dirty=false;c2.pushed=x.d.updated;simpanCfg(c2);return x.d})
+  return JCENC.terapkan(x.d.blob,sandi).then(function(){var c2=cfg();c2.rev=x.d.rev;c2.dirty=false;c2.pushed=x.d.updated;var jb=jejakLokal();if(jb)c2.base=jb;simpanCfg(c2);return x.d})
  })
 }
 function ambilUI(){
@@ -4153,6 +4226,36 @@ function ambilUI(){
   if(e&&e.message==="butuh sandi"){var pw=prompt("Data server memakai kata sandi lain atau perangkat ini belum punya kunci. Masukkan kata sandi enkripsi:");if(!pw){bar("");return}return ambil(pw)}
   throw e
  }).then(function(d){if(d){bar('<b>Berhasil.</b> Memuat ulang… (masukkan kata sandi lagi)');setTimeout(function(){location.reload()},900)}}).catch(function(e){bar('<b>Gagal:</b> '+(e&&e.message==="butuh sandi"?"kata sandi salah":(e&&e.message||"kesalahan"))+tombol("nanti","Tutup"))})
+}
+function snapSebelum(why){try{var o=stLokal();if(!o)return;var c=JSON.parse(JSON.stringify(o));delete c.foto;if(c.ext)c.ext.log=[];var a=[];try{a=JSON.parse(localStorage.getItem("jc_snap")||"[]")}catch(e){}a.unshift({t:new Date().toISOString(),why:why,n:{tx:(o.tx||[]).length,neraca:(o.neraca||[]).length,kripto:(o.kripto||[]).length},s:JSON.stringify(c)});while(a.length>7)a.pop();localStorage.setItem("jc_snap",JSON.stringify(a))}catch(e){}}
+function ringkasGabung(i){var p=[];if(i.tambahServer)p.push(i.tambahServer+" dari perangkat lain");if(i.tambahLokal)p.push(i.tambahLokal+" dari perangkat ini");if(i.diambilServer)p.push(i.diambilServer+" perubahan terbaru dari server");if(i.hapusDariServer+i.hapusDiSini)p.push((i.hapusDariServer+i.hapusDiSini)+" hapusan");if(i.konflik)p.push(i.konflik+" catatan diubah di dua tempat (dipakai versi perangkat ini)");return p.length?p.join(", "):"tidak ada perbedaan"}
+function gabungUI(){
+ var c=cfg();if(!siap(c)||!JCENC.aktif()||sedang)return;
+ bar('<b>Menggabungkan data…</b>');
+ req(c,"GET").then(function(x){
+  if(!x.ok)throw new Error(x.d.error||("Kesalahan "+x.s));
+  if(!x.d.blob)throw new Error("Server masih kosong.");
+  var rev=x.d.rev,upd=x.d.updated;
+  return JCENC.baca(x.d.blob,"").catch(function(e){
+   if(e&&e.message==="butuh sandi"){var pw=prompt("Data server memakai kata sandi lain. Masukkan kata sandi enkripsi:");if(!pw)throw new Error("dibatalkan");return JCENC.baca(x.d.blob,pw)}
+   throw e
+  }).then(function(data){
+   var R=null;try{R=data&&data.jc_fin?JSON.parse(data.jc_fin):null}catch(e){}
+   var L=stLokal();
+   if(!R||typeof R!=="object")throw new Error("Data di server tidak terbaca.");
+   if(!L)throw new Error("Data di perangkat ini tidak terbaca.");
+   var g=MG.gabung(L,R,c.base||null);
+   snapSebelum("sebelum gabung");
+   localStorage.setItem("jc_fin",JSON.stringify(g.state));
+   var c2=cfg();c2.rev=rev;c2.dirty=true;simpanCfg(c2);ver++;
+   bar('<b>Digabung:</b> '+ringkasGabung(g.info)+'.<br>Mengirim hasil gabungan…');
+   return new Promise(function(ok){setTimeout(ok,1500)}).then(function(){return dorong()}).then(function(){
+    var c3=cfg();
+    if(c3.dirty)throw new Error("Hasil gabungan tersimpan di perangkat ini tetapi belum terkirim. Coba tombol Kirim sekarang di Pengaturan.");
+    bar('<b>Selesai.</b> '+ringkasGabung(g.info)+'. Memuat ulang…');setTimeout(function(){location.reload()},1200)
+   })
+  })
+ }).catch(function(e){bar('<b>Gagal:</b> '+(e&&e.message==="dibatalkan"?"dibatalkan":(e&&e.message||"kesalahan"))+'. Data Anda tidak diubah di server.'+tombol("nanti","Tutup"))})
 }
 /* ---- kartu Pengaturan ---- */
 function ikon(){}
@@ -4165,7 +4268,7 @@ function kartu(){
  '<label style="display:block;margin:8px 0">Token sinkron<input type="password" id="syTok" autocomplete="off" value="'+(c.token||"").replace(/"/g,"&quot;")+'" style="width:100%;box-sizing:border-box"></label>'+
  '<label style="display:flex;gap:8px;align-items:center;margin:6px 0"><input type="checkbox" id="syShow"> Tampilkan token</label>'+
  '<div class="bgrp" style="margin-top:8px"><button class="btn sm" type="submit">Simpan</button><button class="btn line sm" type="button" data-sync="uji">Uji koneksi</button><button class="btn line sm" type="button" data-sync="hapus">Hapus</button></div></form>'+
- (on?'<div class="bgrp" style="margin-top:12px"><button class="btn sm" type="button" data-sync="kirim"'+(enc?'':' disabled')+'>Kirim sekarang</button><button class="btn line sm" type="button" data-sync="ambil">Ambil dari server</button></div><p class="k" style="margin:8px 0 0">Terakhir: rev '+(c.rev||0)+' · '+wkt(c.pushed)+(c.dirty?' · ada perubahan belum terkirim':'')+'</p>':'')+
+ (on?'<div class="bgrp" style="margin-top:12px"><button class="btn sm" type="button" data-sync="kirim"'+(enc?'':' disabled')+'>Kirim sekarang</button><button class="btn line sm" type="button" data-sync="gabung"'+(enc?'':' disabled')+'>Gabungkan</button><button class="btn line sm" type="button" data-sync="ambil">Ambil dari server</button></div><p class="k" style="margin:8px 0 0">Terakhir: rev '+(c.rev||0)+' · '+wkt(c.pushed)+(c.dirty?' · ada perubahan belum terkirim':'')+'</p>':'')+
  '<p id="syncMsg" class="k" role="status" style="margin:8px 0 0"></p></div>'
 }
 var a0=V.alat;V.alat=function(h){return a0(h)+kartu()};
@@ -4181,6 +4284,7 @@ document.addEventListener("submit",function(e){
 document.addEventListener("click",function(e){
  var b=e.target.closest&&e.target.closest("[data-sync]");if(!b)return;var a=b.dataset.sync;
  if(a==="nanti"){bar("");return}
+ if(a==="gabung"&&!b.closest("#jcSyncBar")){gabungUI();return}
  if(b.closest("#jcSyncBar"))return; /* tombol di bilah ditangani pendengar khusus di bawah */
  if(a==="hapus"){try{localStorage.removeItem(KEY)}catch(x){}bar("");draw();return}
  if(a==="uji"){var u=v("syUrl"),t=v("syTok");if(!/^https:\/\//i.test(u)||!t){status("Isi alamat (https) dan token dulu.",true);return}status("Menguji…");
@@ -4190,6 +4294,7 @@ document.addEventListener("click",function(e){
  if(a==="ambil"||b.dataset.sync==="ambil"){ambilUI()}
 });
 document.addEventListener("click",function(e){var b=e.target.closest&&e.target.closest("#jcSyncBar [data-sync]");if(!b)return;
+ if(b.dataset.sync==="gabung"){gabungUI();return}
  if(b.dataset.sync==="ambil"){if(confirm("Data di perangkat ini akan DITIMPA dengan data dari server. Lanjutkan?"))ambilUI()}
  if(b.dataset.sync==="kirim"){if(!confirm("Data di server akan DITIMPA dengan data perangkat ini. Lanjutkan?"))return;req(cfg(),"GET",null,"?meta=1").then(function(x){if(x.ok)return dorong({rev:x.d.rev})})}
 },true);
@@ -5306,6 +5411,100 @@ document.addEventListener("click",function(ev){
  setTimeout(function(){try{window.print()}catch(er){if(m)m.textContent="Cetak tidak bisa dibuka di sini. Buka aplikasi lewat Chrome lalu coba lagi.";bersih()}setTimeout(function(){if(document.getElementById("cetakTmb"))bersih()},60000)},60);
 });
 window.jcCetakTambang={html:laporan};
+})();
+</script>
+
+<script type="text/jc-app">
+/* Notifikasi alarm harga saat aplikasi ditutup (Web Push lewat Worker sinkron milik Anda). Hanya membaca alarm; tidak mengubah data. */
+(function(){
+"use strict";
+var KP="jc_push",KA="jc_push_al",tm=null,sibuk=false;
+function ps(){try{return JSON.parse(localStorage.getItem(KP)||"null")||{}}catch(e){return{}}}
+function simpanPs(o){try{localStorage.setItem(KP,JSON.stringify(o))}catch(e){}}
+function cfg(){try{return JSON.parse(localStorage.getItem("jc_sync")||"null")||{}}catch(e){return{}}}
+function siapCfg(){var c=cfg();return !!(c.url&&c.token&&/^https:\/\//i.test(c.url))}
+function didukung(){return typeof Notification!=="undefined"&&"serviceWorker" in navigator&&"PushManager" in window}
+function req(m,p,b){var c=cfg();return fetch(c.url.replace(/\/+$/,"")+p,{method:m,headers:{"Content-Type":"application/json","X-JC-Token":c.token},body:b?JSON.stringify(b):undefined}).then(function(r){return r.json().catch(function(){return{}}).then(function(d){return{ok:r.ok,s:r.status,d:d}})})}
+function E(){return window.EX?window.EX():{alarm:[]}}
+function daftarAlarm(){
+ var o=[];
+ (E().alarm||[]).forEach(function(a){if(a&&a.j!=="emas"&&+a.h>0)o.push({id:String(a.id||a.j+a.h),s:String(a.j).toUpperCase(),arah:a.arah==="bawah"?"bawah":"atas",h:+a.h,ket:""})});
+ try{(window.jcAlarmRencana?window.jcAlarmRencana():[]).forEach(function(a){if(+a.h>0)o.push({id:String(a.id),s:String(a.j).toUpperCase(),arah:a.arah==="bawah"?"bawah":"atas",h:+a.h,ket:a.plan||""})})}catch(e){}
+ return o.filter(function(a){return /^[A-Z0-9]{1,12}$/.test(a.s)}).slice(0,100);
+}
+function kunciB64(t){t=String(t).replace(/-/g,"+").replace(/_/g,"/");while(t.length%4)t+="=";var s=atob(t),u=new Uint8Array(s.length);for(var i=0;i<s.length;i++)u[i]=s.charCodeAt(i);return u}
+function pesan(t,bad){var m=document.getElementById("pushMsg");if(m){m.textContent=t;m.className="k "+(bad?"neg":"pos")}}
+function kirimAlarm(paksa){
+ var p=ps();if(!p.on||!siapCfg())return Promise.resolve();
+ var al=daftarAlarm(),j=JSON.stringify(al),last="";try{last=localStorage.getItem(KA)||""}catch(e){}
+ if(!paksa&&j===last)return Promise.resolve();
+ return req("PUT","/push/sub",{alarms:al}).then(function(x){if(x.ok){try{localStorage.setItem(KA,j)}catch(e){}}return x}).catch(function(){})
+}
+function jadwal(){if(!ps().on)return;clearTimeout(tm);tm=setTimeout(function(){kirimAlarm(false)},4000)}
+function langgan(){
+ return navigator.serviceWorker.ready.then(function(reg){
+  return reg.pushManager.getSubscription().then(function(sub){
+   if(sub)return sub;
+   return req("GET","/push/key").then(function(x){
+    if(!x.ok||!x.d.key)throw new Error(x.d&&x.d.error||"Worker belum mendukung notifikasi. Perbarui kode Worker.");
+    return reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:kunciB64(x.d.key)})
+   })
+  })
+ })
+}
+function aktifkan(){
+ if(sibuk)return;
+ if(!didukung()){pesan("Perangkat/browser ini belum mendukung notifikasi saat aplikasi ditutup.",true);return}
+ if(!siapCfg()){pesan("Isi dulu alamat Worker dan token di kartu Sinkron.",true);return}
+ sibuk=true;pesan("Meminta izin…");
+ Notification.requestPermission().then(function(izin){
+  if(izin!=="granted")throw new Error("Izin notifikasi ditolak. Buka pengaturan browser/HP untuk mengizinkan.");
+  pesan("Mendaftarkan perangkat…");return langgan()
+ }).then(function(sub){
+  var j=sub.toJSON();return req("PUT","/push/sub",{sub:{endpoint:j.endpoint,keys:j.keys},alarms:daftarAlarm()}).then(function(x){
+   if(!x.ok)throw new Error(x.d&&x.d.error||("Kesalahan "+x.s));
+   var p=ps();p.on=true;p.ep=j.endpoint;p.t=Date.now();simpanPs(p);try{localStorage.setItem(KA,JSON.stringify(daftarAlarm()))}catch(e){}
+   draw();setTimeout(function(){pesan("Aktif. Tekan Kirim uji untuk mencoba.")},50)
+  })
+ }).catch(function(e){pesan("Gagal: "+(e&&e.message||"kesalahan"),true)}).then(function(){sibuk=false})
+}
+function matikan(){
+ var p=ps(),ep=p.ep||"";
+ var tutup=function(){simpanPs({on:false});try{localStorage.removeItem(KA)}catch(e){}draw()};
+ navigator.serviceWorker.ready.then(function(reg){return reg.pushManager.getSubscription()}).then(function(sub){if(sub){ep=ep||sub.endpoint;return sub.unsubscribe()}}).catch(function(){}).then(function(){
+  if(siapCfg())return req("DELETE","/push/sub?e="+encodeURIComponent(ep)).catch(function(){});
+ }).then(tutup)
+}
+function uji(){
+ if(!siapCfg())return;pesan("Mengirim uji…");
+ req("POST","/push/test").then(function(x){
+  if(x.ok)pesan("Terkirim ke "+x.d.terkirim+" perangkat. Tutup aplikasi lalu tunggu beberapa detik untuk melihatnya.");
+  else pesan("Gagal: "+(x.d&&x.d.error||x.s),true)
+ }).catch(function(){pesan("Tidak ada koneksi.",true)})
+}
+function kartu(){
+ var p=ps(),on=!!p.on&&didukung()&&typeof Notification!=="undefined"&&Notification.permission==="granted",c=siapCfg(),n=daftarAlarm().length;
+ var h='<div class="card" id="pushKartu" style="margin-top:16px"><h3>🔔 Notifikasi saat aplikasi ditutup</h3><p style="margin:6px 0 10px"><span class="pill">'+(on?'✓ Aktif':'Belum aktif')+'</span></p>';
+ h+='<p class="k" style="margin:0 0 8px">Alarm harga Crypto dan Jadwal Entry/Exit dipantau tiap 5 menit oleh Worker Anda sendiri, lalu dikirim sebagai notifikasi ke HP walau aplikasi ditutup. Server hanya menerima nama koin, arah dan harga target alarm, tidak ada data keuangan lain. Alarm emas tetap manual (harga emas diisi sendiri).</p>';
+ if(!didukung())h+='<p class="neg" style="margin:0 0 8px">Browser ini belum mendukung. Pakai Chrome di HP Android atau laptop.</p>';
+ else if(!c)h+='<p class="neg" style="margin:0 0 8px">Isi dulu alamat Worker dan token di kartu <b>Sinkron antar perangkat</b>.</p>';
+ else if(typeof Notification!=="undefined"&&Notification.permission==="denied")h+='<p class="neg" style="margin:0 0 8px">Izin notifikasi diblokir. Izinkan lewat pengaturan situs/aplikasi di HP.</p>';
+ h+='<div class="bgrp" style="margin-top:8px">'+(on?'<button class="btn sm" type="button" data-push="uji">Kirim uji</button><button class="btn line sm" type="button" data-push="matikan">Matikan</button>':'<button class="btn sm" type="button" data-push="aktif"'+(c&&didukung()?'':' disabled')+'>Aktifkan</button>')+'</div>';
+ h+='<p class="k" style="margin:8px 0 0">'+(on?n+' alarm dipantau. Alarm baru ikut terkirim otomatis.':'Alarm saat ini: '+n)+'</p><p id="pushMsg" class="k" role="status" style="margin:6px 0 0"></p></div>';
+ return h;
+}
+var a0=V.alat;V.alat=function(h){return a0(h)+kartu()};
+document.addEventListener("click",function(e){var b=e.target.closest&&e.target.closest("[data-push]");if(!b)return;var a=b.dataset.push;
+ if(a==="aktif")aktifkan();else if(a==="matikan")matikan();else if(a==="uji")uji()});
+var sv=window.save;window.save=function(){var r=sv.apply(this,arguments);try{jadwal()}catch(e){}return r};
+document.addEventListener("visibilitychange",function(){if(document.hidden&&ps().on){clearTimeout(tm);kirimAlarm(false)}});
+setTimeout(function(){
+ var p=ps();if(!p.on||!didukung()||!siapCfg())return;
+ if(Notification.permission!=="granted"){return}
+ /* perbarui langganan sehari sekali agar tetap tersambung */
+ if(Date.now()-(p.t||0)>864e5){langgan().then(function(sub){var j=sub.toJSON();return req("PUT","/push/sub",{sub:{endpoint:j.endpoint,keys:j.keys},alarms:daftarAlarm()}).then(function(x){if(x.ok){p=ps();p.ep=j.endpoint;p.t=Date.now();simpanPs(p)}})}).catch(function(){})}
+ else kirimAlarm(false);
+},4000);
 })();
 </script>
 
