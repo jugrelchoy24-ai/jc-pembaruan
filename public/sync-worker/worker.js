@@ -1,5 +1,6 @@
 // J^C Finansial – penyimpanan sinkron (Cloudflare Worker + KV).
 // v4: + notifikasi saat aplikasi ditutup (Web Push, cron setiap 5 menit).
+// v6: emas dunia punya sumber cadangan (CoinGecko, lalu xaus.com x kurs USD/IDR) bila CoinGecko membatasi (429).
 // v5: + harga emas otomatis (emas dunia per gram dan Antam jual/buyback) lewat GET /emas, dan alarm emas ikut dipantau cron.
 // Menyimpan SATU berkas terenkripsi milik Anda. Server tidak pernah melihat isi data (sudah dienkripsi di perangkat).
 // Persiapan di Cloudflare:
@@ -64,22 +65,40 @@ async function backup(req, env, u, cors) {
 const CGID = { BTC: "bitcoin", ETH: "ethereum", BNB: "binancecoin", SOL: "solana", XRP: "ripple", ADA: "cardano", DOGE: "dogecoin", TRX: "tron", TON: "the-open-network", AVAX: "avalanche-2", DOT: "polkadot", LINK: "chainlink", LTC: "litecoin", SHIB: "shiba-inu", USDT: "tether", USDC: "usd-coin", BCH: "bitcoin-cash", XLM: "stellar", ATOM: "cosmos", NEAR: "near", APT: "aptos", ARB: "arbitrum", OP: "optimism", PEPE: "pepe", SUI: "sui" };
 const enc = new TextEncoder();
 /* ---------- harga emas (v5) ---------- */
-const VER = 5;
+const VER = 6;
 const EMAS = { EMASDUNIA: "Emas dunia", EMASANTAM: "Emas Antam jual", EMASBUYBACK: "Antam buyback" };
 const GRAM_OZ = 31.1034768;
 function angka(t) { return +String(t).replace(/[^0-9]/g, ""); }
 function bersihHtml(h) { return String(h).replace(/<script[\s\S]*?<\/script>|<style[\s\S]*?<\/style>/gi, " ").replace(/<[^>]+>/g, " ").replace(/&nbsp;|&#160;/gi, " ").replace(/\s+/g, " "); }
 function hariIni() { return new Date(Date.now() + 7 * 3600e3).toISOString().slice(0, 10); }
 function selisihHari(a, b) { return Math.round((Date.parse(b) - Date.parse(a)) / 864e5); }
-// Emas dunia: PAX Gold (1 token = 1 troy ounce emas fisik) di CoinGecko, dibagi 31,1035 gram.
+// Emas dunia, urutan sumber: (1) PAX Gold di CoinGecko (1 token = 1 troy ounce), (2) harga emas spot xaus.com (US$/oz) dikali kurs USD/IDR.
+async function jsonDari(u, ket) {
+  const r = await fetch(u, { headers: { "Accept": "application/json", "User-Agent": "jc-finansial" } });
+  if (!r.ok) throw new Error(ket + " " + r.status);
+  return r.json();
+}
+async function kursUsdIdr() {
+  try { const d = await jsonDari("https://api.frankfurter.dev/v1/latest?base=USD&symbols=IDR", "Kurs"); const v = d && d.rates && +d.rates.IDR; if (v > 5000 && v < 100000) return v; } catch (e) { }
+  try { const d = await jsonDari("https://open.er-api.com/v6/latest/USD", "Kurs"); const v = d && d.rates && +d.rates.IDR; if (v > 5000 && v < 100000) return v; } catch (e) { }
+  return 0;
+}
 async function emasDunia() {
+  const galat = [];
   try {
-    const r = await fetch("https://api.coingecko.com/api/v3/simple/price?ids=pax-gold&vs_currencies=idr,usd", { headers: { "Accept": "application/json", "User-Agent": "jc-finansial" } });
-    if (!r.ok) return { galat: "CoinGecko " + r.status };
-    const d = await r.json(), x = d && d["pax-gold"], idr = x && +x.idr;
-    if (!(idr > 0)) return { galat: "harga kosong" };
-    return { perGram: Math.round(idr / GRAM_OZ), usdOz: +x.usd > 0 ? Math.round(+x.usd * 100) / 100 : null, sumber: "CoinGecko (PAX Gold)" };
-  } catch (e) { return { galat: "jaringan" }; }
+    const d = await jsonDari("https://api.coingecko.com/api/v3/simple/price?ids=pax-gold&vs_currencies=idr,usd", "CoinGecko"), x = d && d["pax-gold"], idr = x && +x.idr;
+    if (idr > 0) return { perGram: Math.round(idr / GRAM_OZ), usdOz: +x.usd > 0 ? Math.round(+x.usd * 100) / 100 : null, sumber: "CoinGecko (PAX Gold)" };
+    galat.push("CoinGecko: harga kosong");
+  } catch (e) { galat.push(String(e && e.message || "CoinGecko: jaringan").slice(0, 30)); }
+  try {
+    const d = await jsonDari("https://xaus.com/api/v1/spot", "xaus"), usd = d && +d.spot_usd_oz;
+    if (usd > 100 && usd < 100000) {
+      const k = await kursUsdIdr();
+      if (k > 0) return { perGram: Math.round(usd * k / GRAM_OZ), usdOz: Math.round(usd * 100) / 100, sumber: "xaus.com (emas spot) x kurs USD/IDR" };
+      galat.push("kurs USD/IDR tidak terbaca");
+    } else galat.push("xaus: data tidak terbaca");
+  } catch (e) { galat.push(String(e && e.message || "xaus: jaringan").slice(0, 30)); }
+  return { galat: galat.join("; ").slice(0, 100) };
 }
 // Kontan menampilkan data Logam Mulia sebagai baris: "18/12/2026 GOLD Rp 2.473.000" dan "18/12/2026 BUYBACK Rp 2.205.000".
 function uraiKontan(html) {
