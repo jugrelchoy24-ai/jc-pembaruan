@@ -114,6 +114,7 @@ dialog::backdrop{background:rgba(10,10,10,.65)}
 }
 .syncpill{position:fixed;right:18px;bottom:18px;z-index:12;max-width:min(360px,calc(100% - 36px));background:#0A0A0A;color:#F2CE5B;border:1px solid #D4A017;border-radius:99px;padding:6px 14px;font-size:.8rem;line-height:1.35;box-shadow:0 6px 18px rgba(0,0,0,.25)}
 .syncpill.bad{background:#fff;color:#C73A1E;border-color:#C73A1E}
+.syncpill{transition:opacity .35s}.syncpill.hide{opacity:0;pointer-events:none}
 @media (max-width:820px){.syncpill{right:auto;left:14px;bottom:calc(20px + env(safe-area-inset-bottom,0px));max-width:calc(100% - 150px)}}
 .pilihfile:focus-within{outline:3px solid var(--gold);outline-offset:3px}
 .lencana{background:var(--red);color:#fff;border-radius:99px;font-size:.72rem;font-weight:700;padding:1px 8px;margin-left:auto;line-height:1.5}
@@ -627,8 +628,15 @@ var pill=document.createElement("div");
 pill.className="syncpill";pill.setAttribute("role","status");pill.setAttribute("aria-live","polite");
 document.body.appendChild(pill);
 var stText="",terakhir=0,idAkun="";
-function status(t,bad){if(t.indexOf("Tersinkron")>-1)terakhir=Date.now();stText=t;pill.textContent=t;pill.className="syncpill"+(bad?" bad":"")}
-function info(t){pill.textContent=t;clearTimeout(info.t);info.t=setTimeout(function(){pill.textContent=stText},3500)}
+var hideT=null;
+function sembunyi(ms){clearTimeout(hideT);hideT=setTimeout(function(){pill.classList.add("hide")},ms)}
+function status(t,bad){if(t.indexOf("Tersinkron")>-1)terakhir=Date.now();stText=t;pill.textContent=t;pill.className="syncpill"+(bad?" bad":"");sembunyi(bad?9000:4000)}
+function info(t){pill.textContent=t;pill.classList.remove("hide");clearTimeout(info.t);info.t=setTimeout(function(){pill.textContent=stText},3500);sembunyi(4500)}
+/* kabar dari sinkron Worker: tampil sebentar lalu hilang sendiri (tidak mengubah penanda sinkron akun) */
+function pillSaja(t,bad){stText=t;pill.textContent=t;pill.className="syncpill"+(bad?" bad":"");sembunyi(bad?9000:4000)}
+window.jcPill=pillSaja;
+function wp(t){try{return new Date(t).toLocaleString("id-ID",{day:"2-digit",month:"short",hour:"2-digit",minute:"2-digit"})}catch(e){return""}}
+function syncAda(){try{var c=JSON.parse(localStorage.getItem("jc_sync")||"null");return !!(c&&c.url&&c.token)}catch(e){return false}}
 status("Menghubungkan ke akun…");
 
 /* ---------- sinkron ---------- */
@@ -636,7 +644,7 @@ var origSave=save,origDraw=draw;
 var col=null,ready=false,dirty=false,flushing=false,again=false,timer=null,retry=null;
 var last={},petaTerakhir=null,tertunda=false,dl=null,calonPulih=null;
 
-save=function(){origSave();jadwal()};
+save=function(){origSave();jadwal();if(!col&&!syncAda())pillSaja("Tersimpan di perangkat ini")};
 draw=function(){origDraw();ekstra()};
 
 function jadwal(){
@@ -901,7 +909,11 @@ window.addEventListener("focus",segarkan);
 window.addEventListener("online",function(){if(dirty)flush();segarkan()});
 
 /* ---------- mulai ---------- */
-function lokalSaja(){var sy=false;try{sy=!!localStorage.getItem("jc_sync")}catch(e){}status(sy?"Tersimpan di perangkat ini. Sinkron: lihat Pengaturan":"Data tersimpan di perangkat ini",false)}
+function lokalSaja(){
+ var c=null;try{c=JSON.parse(localStorage.getItem("jc_sync")||"null")}catch(e){}
+ var t="Data tersimpan di perangkat ini";
+ if(c&&c.url&&c.token)t=c.dirty?"Tersimpan di perangkat ini. Menunggu dikirim ke server.":(c.pushed?"☁️ Tersinkron. Terakhir "+wp(c.pushed):"Tersimpan di perangkat ini. Belum pernah dikirim ke server.");
+ pillSaja(t,false)}
 function init(){
  var c=window.claude;
  if(!c||!c.use){lokalSaja();return}
@@ -4198,7 +4210,13 @@ function bar(html){var b=document.getElementById("jcSyncBar");if(!html){if(b)b.r
 function tombol(a,t,p){return '<button type="button" data-sync="'+a+'" style="margin:8px 8px 0 0;padding:8px 14px;border-radius:999px;border:'+(p?'0':'1.5px solid #D4A017')+';background:'+(p?'linear-gradient(135deg,#F6DC7A,#C99A1E)':'transparent')+';color:'+(p?'#111':'#F2CE5B')+';font-weight:700">'+t+'</button>'}
 function konflik(info,tipe){bar((tipe==="baru"?'<b>Ada data lebih baru dari perangkat lain</b> (rev '+info.rev+', '+wkt(info.updated)+').':'<b>Data di perangkat ini dan di server berbeda</b> (server rev '+info.rev+', '+wkt(info.updated)+').')+'<br>'+(tipe==="baru"?'Terapkan untuk memakai data tersebut di perangkat ini.':'Disarankan: <b>Gabungkan</b>. Transaksi dari kedua perangkat digabung satu per satu, tidak ada yang hilang.')+'<br>'+(tipe==="baru"?tombol("ambil","Ambil dari server",true):tombol("gabung","Gabungkan (disarankan)",true)+tombol("ambil","Ambil dari server")+tombol("kirim","Kirim data ini (timpa server)"))+tombol("nanti","Nanti"))}
 /* ---- operasi ---- */
-function status(t,bad){var m=document.getElementById("syncMsg");if(m){m.textContent=t;m.className="k "+(bad?"neg":"pos")}}
+function status(t,bad){var m=document.getElementById("syncMsg");if(m){m.textContent=t;m.className="k "+(bad?"neg":"pos")}
+ try{if(window.jcPill){
+  if(t.indexOf("Tersinkron")===0)window.jcPill("☁️ Tersinkron "+new Date().toLocaleTimeString("id-ID",{hour:"2-digit",minute:"2-digit"}),false);
+  else if(t.indexOf("Gagal sinkron")===0)window.jcPill("Gagal sinkron. Data aman di perangkat ini, dicoba lagi nanti.",true);
+  else if(t.indexOf("Tidak ada koneksi")===0)window.jcPill(t,true)
+ }}catch(e){}
+}
 function dorong(paksa){
  var c=cfg();if(!siap(c)||!JCENC.aktif()||sedang)return Promise.resolve();
  var blob=JCENC.cadangan();if(!blob)return Promise.resolve();
@@ -4210,7 +4228,7 @@ function dorong(paksa){
   status("Gagal sinkron: "+(x.d.error||x.s),true)
  }).catch(function(){sedang=false;status("Tidak ada koneksi. Akan dicoba lagi.",true)})
 }
-function jadwal(){var c=cfg();if(!siap(c))return;ver++;c.dirty=true;simpanCfg(c);clearTimeout(tmr);tmr=setTimeout(function(){dorong()},4000)}
+function jadwal(){var c=cfg();if(!siap(c))return;ver++;c.dirty=true;simpanCfg(c);try{if(window.jcPill)window.jcPill(JCENC.aktif()?"Tersimpan di perangkat ini. Menyinkronkan…":"Tersimpan di perangkat ini")}catch(e){}clearTimeout(tmr);tmr=setTimeout(function(){dorong()},4000)}
 function cek(){
  var c=cfg();if(!siap(c)||!JCENC.aktif())return;
  req(c,"GET",null,"?meta=1").then(function(x){
