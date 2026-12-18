@@ -3434,7 +3434,7 @@ function bannerAlarm(){
  var e=E(),v=document.getElementById("v");if(!v||document.getElementById("alarmBar"))return;
  var k=alarmSemua().filter(function(a){return kena(a)&&e.ack[a.id]!==tgl(0)});
  var hs=location.hash||"",kr=hs==="#kripto";
- if(hs==="#tambang")k=k.filter(function(a){return a.j==="emas"});
+ if(!kr)k=k.filter(function(a){return a.j==="emas"});
  if(!k.length)return;
  var t=v.querySelector(".top");if(!t)return;
  var buka=true;try{buka=localStorage.getItem("jc_alarm_fold")!=="0"}catch(er){}
