@@ -1,6 +1,6 @@
 /* Service worker J^C Finansial: simpan semua berkas agar jalan tanpa internet. Naikkan VERSI jika berkas diperbarui. */
-var VERSI="jc-v72";
-var INTI=["./","index.html","manifest.webmanifest","icons/icon-192-v3.png","icons/icon-512-v3.png","icons/maskable-512-v3.png","lib/logo-lap.png","lib/jspdf.umd.min.js","lib/jspdf.plugin.autotable.min.js","lib/docx.umd.js","lib/pptxgen.bundle.js","lib/xlsx.full.min.js","lib/html2canvas.min.js"];
+var VERSI="jc-v73";
+var INTI=["./","index.html","manifest.webmanifest","icons/icon-192-v2.png","icons/icon-512-v2.png","icons/maskable-512-v2.png","lib/logo-lap.png","lib/jspdf.umd.min.js","lib/jspdf.plugin.autotable.min.js","lib/docx.umd.js","lib/pptxgen.bundle.js","lib/xlsx.full.min.js","lib/html2canvas.min.js"];
 self.addEventListener("install",function(e){e.waitUntil(caches.open(VERSI).then(function(c){return c.addAll(INTI)}).then(function(){return self.skipWaiting()}))});
 self.addEventListener("activate",function(e){e.waitUntil(caches.keys().then(function(k){return Promise.all(k.filter(function(n){return n!==VERSI}).map(function(n){return caches.delete(n)}))}).then(function(){return self.clients.claim()}))});
 /* Cloudflare mengalihkan /index.html ke /. Respons hasil pengalihan tidak boleh dipakai untuk membuka halaman, jadi dibersihkan dulu. */
@@ -21,7 +21,7 @@ self.addEventListener("push",function(e){
  var d={};try{d=e.data.json()}catch(x){try{d={judul:"J^C Finansial",isi:e.data.text()}}catch(y){}}
  e.waitUntil(self.clients.matchAll({type:"window",includeUncontrolled:true}).then(function(cl){
   if(cl.some(function(c){return c.visibilityState==="visible"})&&d.tag!=="uji")return;
-  return self.registration.showNotification(String(d.judul||"J^C Finansial").slice(0,100),{body:String(d.isi||"").slice(0,200),tag:String(d.tag||"jc"),icon:"icons/icon-192-v3.png",badge:"icons/icon-192-v3.png",data:{url:String(d.url||"./")}});
+  return self.registration.showNotification(String(d.judul||"J^C Finansial").slice(0,100),{body:String(d.isi||"").slice(0,200),tag:String(d.tag||"jc"),icon:"icons/icon-192-v2.png",badge:"icons/icon-192-v2.png",data:{url:String(d.url||"./")}});
  }));
 });
 self.addEventListener("notificationclick",function(e){
