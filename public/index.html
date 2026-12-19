@@ -2160,6 +2160,27 @@ async function ekspor(k,drv){
  }catch(e){setPesan(pesanSalah(e,F.n))}
  sibuk=false;
 }
+async function gambarLap(fm,kirim){
+ if(sibuk)return;
+ if(!window.jcGambar){setPesan("Fitur gambar belum siap. Muat ulang aplikasi lalu coba lagi.");return}
+ if(!katPilih.length){setPesan("Pilih minimal satu kategori dulu (tombol Isi laporan).");return}
+ sibuk=true;var nm=fm==="jpg"?"Gambar JPG":"Gambar PNG",mime=fm==="jpg"?"image/jpeg":"image/png";
+ setPesan("Menyiapkan "+nm+"…");
+ try{
+  try{if(window.jcLogoLap){if(!(window.jcLogoLapNow&&jcLogoLapNow()))await window.jcLogoLap();if(!document.querySelector("#lapIsi .printhead img"))draw()}}catch(x){}
+  var data=await window.jcGambar.buat(berkas(),fm),nf=namaFile(fm);
+  if(kirim){
+   var wa=kirim==="wa",r=await bagikanLap(nf,data,mime);
+   if(r==="ok"){setPesan("✓ "+nm+" dibagikan. "+(wa?"Pilih WhatsApp lalu kontak atau grup tujuan.":"Pilih Drive dan folder Anda."));sibuk=false;return}
+   if(r==="batal"){setPesan("Dibatalkan.");sibuk=false;return}
+   await simpanFile(nf,data);
+   setPesan("Berbagi tidak tersedia, gambar diunduh: "+nf+". "+(wa?"Kirim lewat WhatsApp dengan tombol lampiran (📎) dan pilih gambarnya.":"Unggah ke Drive dari unduhan."));sibuk=false;return;
+  }
+  await simpanFile(nf,data);
+  setPesan("File "+nm+" siap: "+nf);
+ }catch(e){setPesan(e&&e.message==="muat"?"Pembuat gambar gagal dimuat. Muat ulang aplikasi lalu coba lagi.":e&&e.code?pesanSalah(e,nm):"Gagal membuat gambar. Coba PDF atau Cetak.")}
+ sibuk=false;
+}
 function tutupMenu(){
  menuBuka=false;clearTimeout(menuT);
  var m=document.getElementById("menuUnduh");if(m)m.remove();
@@ -2185,7 +2206,7 @@ function bukaWA(){
 }
 function jadwalTutup(){clearTimeout(menuT);menuT=setTimeout(tutupMenu,8000)}
 function htmlMenu(){
- var it=[["cetak","🖨️","Cetak"],["pdf","📄","PDF"],["docx","📝","Word (.docx)"],["pptx","📊","PowerPoint (.pptx)"],["xlsx","📈","Excel (.xlsx)"],["html","🌐","Berkas cetak (HTML)"],["wa-teks","💬","Ringkasan ke WhatsApp (teks)"],["wa-pdf","💬","PDF ke WhatsApp"],["wa-docx","💬","Word ke WhatsApp"],["wa-xlsx","💬","Excel ke WhatsApp"],["wa-pptx","💬","PowerPoint ke WhatsApp"],["drv-pdf","📤","PDF ke Drive"],["drv-docx","📤","Word ke Drive"],["drv-pptx","📤","PowerPoint ke Drive"],["drv-xlsx","📤","Excel ke Drive"],["drv-html","📤","HTML ke Drive"]];
+ var it=[["cetak","🖨️","Cetak"],["pdf","📄","PDF"],["docx","📝","Word (.docx)"],["pptx","📊","PowerPoint (.pptx)"],["xlsx","📈","Excel (.xlsx)"],["html","🌐","Berkas cetak (HTML)"],["png","🖼️","Gambar (PNG)"],["jpg","🖼️","Gambar (JPG)"],["wa-teks","💬","Ringkasan ke WhatsApp (teks)"],["wa-pdf","💬","PDF ke WhatsApp"],["wa-docx","💬","Word ke WhatsApp"],["wa-xlsx","💬","Excel ke WhatsApp"],["wa-pptx","💬","PowerPoint ke WhatsApp"],["wa-png","💬","Gambar ke WhatsApp"],["drv-pdf","📤","PDF ke Drive"],["drv-docx","📤","Word ke Drive"],["drv-pptx","📤","PowerPoint ke Drive"],["drv-xlsx","📤","Excel ke Drive"],["drv-html","📤","HTML ke Drive"],["drv-png","📤","Gambar ke Drive"]];
  return '<div id="menuUnduh" role="menu" style="position:absolute;z-index:15;top:calc(100% + 6px);left:0;min-width:230px;max-height:70vh;overflow-y:auto;background:#fff;border:2px solid var(--line);border-radius:14px;box-shadow:0 12px 30px rgba(0,0,0,.2);padding:6px;display:grid;gap:2px">'+
   it.map(function(x){return '<button role="menuitem" data-lap="'+x[0]+'" style="all:unset;box-sizing:border-box;cursor:pointer;padding:10px 12px;border-radius:10px;display:flex;gap:10px;align-items:center;font-weight:600">'+x[1]+' <span>'+x[2]+'</span></button>'}).join("")+'</div>';
 }
@@ -2247,6 +2268,9 @@ document.addEventListener("click",function(e){
    else unduhBerkas().then(function(){setPesan("Berbagi tidak tersedia, file diunduh. Unggah ke Drive dari unduhan.")})});
  }
  else if(k==="wa-teks")bukaWA();
+ else if(k==="png"||k==="jpg")gambarLap(k,"");
+ else if(k==="wa-png")gambarLap("png","wa");
+ else if(k==="drv-png")gambarLap("png","drv");
  else if(k.indexOf("wa-")===0)ekspor(k.slice(3),"wa");
  else if(k.indexOf("drv-")===0)ekspor(k.slice(4),true);
  else ekspor(k);
@@ -5361,7 +5385,7 @@ function h(t){return String(t==null?"":t).replace(/[&<>"']/g,function(c){return{
 function rpf(n){return (n<0?"-":"")+"Rp"+Math.abs(Math.round(n)).toLocaleString("id-ID")}
 var TJ={modal:"Modal pengolahan",biaya:"Biaya",rawat:"Perawatan",hasil:"Hasil pengolahan",aset:"Aset tambang"};
 var ui={bln:"semua",fmt:"pdf",menu:""};
-var ITCT=[["cetak","🖨️","Cetak"],["pdf","📄","PDF"],["docx","📝","Word (.docx)"],["pptx","📊","PowerPoint (.pptx)"],["xlsx","📈","Excel (.xlsx)"],["html","🌐","Berkas cetak (HTML)"],["wa-teks","💬","Ringkasan ke WhatsApp (teks)"],["wa-pdf","💬","PDF ke WhatsApp"],["wa-docx","💬","Word ke WhatsApp"],["wa-xlsx","💬","Excel ke WhatsApp"],["wa-pptx","💬","PowerPoint ke WhatsApp"],["drv-pdf","📤","PDF ke Drive"],["drv-docx","📤","Word ke Drive"],["drv-pptx","📤","PowerPoint ke Drive"],["drv-xlsx","📤","Excel ke Drive"],["drv-html","📤","HTML ke Drive"]];
+var ITCT=[["cetak","🖨️","Cetak"],["pdf","📄","PDF"],["docx","📝","Word (.docx)"],["pptx","📊","PowerPoint (.pptx)"],["xlsx","📈","Excel (.xlsx)"],["html","🌐","Berkas cetak (HTML)"],["png","🖼️","Gambar (PNG)"],["jpg","🖼️","Gambar (JPG)"],["wa-teks","💬","Ringkasan ke WhatsApp (teks)"],["wa-pdf","💬","PDF ke WhatsApp"],["wa-docx","💬","Word ke WhatsApp"],["wa-xlsx","💬","Excel ke WhatsApp"],["wa-pptx","💬","PowerPoint ke WhatsApp"],["wa-png","💬","Gambar ke WhatsApp"],["drv-pdf","📤","PDF ke Drive"],["drv-docx","📤","Word ke Drive"],["drv-pptx","📤","PowerPoint ke Drive"],["drv-xlsx","📤","Excel ke Drive"],["drv-html","📤","HTML ke Drive"],["drv-png","📤","Gambar ke Drive"]];
 function menuCt(id){return '<div class="ctMenu" role="menu" style="position:absolute;z-index:15;top:calc(100% + 6px);left:0;min-width:230px;max-width:calc(100vw - 32px);max-height:70vh;overflow-y:auto;background:#fff;border:2px solid var(--line);border-radius:14px;box-shadow:0 12px 30px rgba(0,0,0,.2);padding:6px;display:grid;gap:2px">'+ITCT.map(function(x){return '<button type="button" role="menuitem" data-ct-aksi="'+x[0]+'" data-ct-px="'+h(id)+'" style="all:unset;box-sizing:border-box;cursor:pointer;padding:10px 12px;border-radius:10px;display:flex;gap:10px;align-items:center;font-weight:600;white-space:nowrap">'+x[1]+' <span>'+x[2]+'</span></button>'}).join("")+'</div>'}
 function namaBulan(m){try{return new Date(m+"-15").toLocaleDateString("id-ID",{month:"long",year:"numeric"})}catch(e){return m}}
 function semua(){return S.tx.filter(function(x){return x.usaha==="tambang"&&TJ[x.tj]})}
@@ -5436,10 +5460,11 @@ async function unduh(px,fm,kirim){
  if(sibukCt)return;var en=window.jcLapEngine;if(!en){pesan("Fitur unduh belum siap. Buka halaman Laporan lalu coba lagi.");return}
  sibukCt=true;
  try{
-  var nf=namaBerkas(px,fm==="html"?"html":en.FORMAT[fm]?en.FORMAT[fm].ext:fm),data,F=en.FORMAT[fm];
-  pesan("Menyiapkan "+(F?F.n:"HTML")+"…");
-  var nmF=F?F.n:"HTML",mime=F?F.mime:"text/html";
-  if(fm==="html")data=new Blob([htmlBerkas(px)],{type:"text/html"});
+  var nf=namaBerkas(px,fm==="html"||fm==="png"||fm==="jpg"?fm:en.FORMAT[fm]?en.FORMAT[fm].ext:fm),data,F=en.FORMAT[fm];
+  pesan("Menyiapkan "+(F?F.n:fm==="png"?"Gambar PNG":fm==="jpg"?"Gambar JPG":"HTML")+"…");
+  var gb=fm==="png"||fm==="jpg",nmF=gb?(fm==="jpg"?"Gambar JPG":"Gambar PNG"):F?F.n:"HTML",mime=gb?(fm==="jpg"?"image/jpeg":"image/png"):F?F.mime:"text/html";
+  if(gb){if(!window.jcGambar)throw new Error("gambar");data=await window.jcGambar.buat(htmlBerkas(px),fm)}
+  else if(fm==="html")data=new Blob([htmlBerkas(px)],{type:"text/html"});
   else{await en.muatPustaka(fm);data=await F.f(model(px));if(data instanceof Blob&&data.type!==F.mime)data=new Blob([data],{type:F.mime})}
   if(kirim){
    var wa=kirim==="wa",r=await en.bagikanLap(nf,data,mime);
@@ -5449,7 +5474,7 @@ async function unduh(px,fm,kirim){
    pesan("Berbagi tidak tersedia untuk "+nmF+", file diunduh: "+nf+". "+(wa?"Kirim lewat WhatsApp dengan tombol lampiran (📎) dan pilih file dari unduhan.":"Unggah ke Drive dari unduhan."));sibukCt=false;return;
   }
   await en.simpanFile(nf,data);
-  pesan(fm==="html"?"File siap: "+nf+". Buka di browser lalu cetak atau simpan sebagai PDF.":"File "+F.n+" siap: "+nf);
+  pesan(fm==="html"?"File siap: "+nf+". Buka di browser lalu cetak atau simpan sebagai PDF.":"File "+nmF+" siap: "+nf);
  }catch(er){pesan(en.pesanSalah(er,fm))}
  sibukCt=false;
 }
@@ -5488,12 +5513,51 @@ document.addEventListener("click",function(ev){
  if(a){var k=a.dataset.ctAksi,px=a.dataset.ctPx;ui.menu="";draw();
   if(k==="cetak")cetakCt(px);
   else if(k==="wa-teks")waTeksCt(px);
-  else{var m=/^(wa|drv)-(\w+)$/.exec(k);if(m)unduh(px,m[2],m[1]);else if(/^(pdf|docx|xlsx|pptx|html)$/.test(k))unduh(px,k,"")}
+  else{var m=/^(wa|drv)-(\w+)$/.exec(k);if(m)unduh(px,m[2],m[1]);else if(/^(pdf|docx|xlsx|pptx|html|png|jpg)$/.test(k))unduh(px,k,"")}
   return}
  if(ui.menu&&!(t.closest&&t.closest(".ctMenu"))){ui.menu="";draw()}
 });
 document.addEventListener("keydown",function(ev){if(ev.key==="Escape"&&ui.menu){ui.menu="";draw()}});
 window.jcCetakTambang={html:laporan,cetak:cetakCt};
+})();
+</script>
+
+<script type="text/jc-app">
+/* Laporan sebagai gambar (PNG/JPG): memotret tampilan cetak laporan. Pustaka html2canvas disimpan di aplikasi (lib/). Tidak membaca atau mengubah data. */
+(function(){
+"use strict";
+var pm=null;
+function muat(){
+ if(window.html2canvas)return Promise.resolve();
+ if(pm)return pm;
+ return pm=new Promise(function(ok,gagal){
+  var s=document.createElement("script");s.src="lib/html2canvas.min.js";s.onload=function(){ok()};
+  s.onerror=function(){pm=null;gagal(new Error("muat"))};document.head.appendChild(s);
+ });
+}
+function tunggu(ms){return new Promise(function(r){setTimeout(r,ms)})}
+function buat(html,fmt){
+ var jpg=fmt==="jpg",ifr=null;
+ return muat().then(function(){
+  return new Promise(function(ok,gagal){
+   ifr=document.createElement("iframe");ifr.setAttribute("aria-hidden","true");ifr.tabIndex=-1;
+   ifr.style.cssText="position:fixed;left:-12000px;top:0;width:900px;height:600px;border:0;visibility:hidden";
+   ifr.onload=function(){ok()};ifr.onerror=function(){gagal(new Error("gambar"))};
+   ifr.srcdoc=html;document.body.appendChild(ifr);
+  });
+ }).then(function(){
+  var d=ifr.contentDocument,imgs=[].slice.call(d.images||[]);
+  return Promise.all(imgs.map(function(im){return im.complete?0:new Promise(function(r){im.onload=im.onerror=function(){r()}})})).then(function(){return tunggu(150)});
+ }).then(function(){
+  var d=ifr.contentDocument,b=d.body,hh=Math.max(b.scrollHeight,d.documentElement.scrollHeight);
+  ifr.style.height=hh+"px";
+  var sk=Math.max(0.6,Math.min(2,15000/hh));
+  return window.html2canvas(b,{scale:sk,backgroundColor:"#ffffff",useCORS:true,logging:false,width:900,windowWidth:900,height:hh,windowHeight:hh});
+ }).then(function(cv){
+  return new Promise(function(ok,gagal){cv.toBlob(function(bl){bl?ok(bl):gagal(new Error("gambar"))},jpg?"image/jpeg":"image/png",0.92)});
+ }).then(function(bl){if(ifr)ifr.remove();return bl},function(e){if(ifr)ifr.remove();throw e});
+}
+window.jcGambar={buat:buat};
 })();
 </script>
 
