@@ -4765,6 +4765,7 @@ window.jcNotifPx=function(){
  return a};
 window.jcPilTx=function(id){try{var e=E(),pid=e.px[id];if(!pid)return"";var p=e.proyek.filter(function(x){return x.id===pid})[0];if(!p)return"";var st=statusPx(p);return '<br>'+pilStatus(st.s)+' <span class="k">'+h(p.nama)+(p.tempo?' · tempo '+h(p.tempo):'')+'</span>'}catch(er){return""}};
 window.jcStatusLine=function(pid){try{var p=E().proyek.filter(function(x){return x.id===pid})[0];if(!p)return"";var st=statusPx(p);return '<div class="k" style="margin:0 0 8px">Status: '+pilStatus(st.s)+' · '+h(st.cat)+(p.mulai||st.awal?' · mulai '+h(p.mulai||st.awal):'')+(p.tempo?' · jatuh tempo '+h(p.tempo):'')+'</div>'}catch(er){return""}};
+window.jcStatusDetail=function(pid){try{var p=E().proyek.filter(function(x){return x.id===pid})[0];if(!p)return null;var st=statusPx(p);return{s:st.s,cat:st.cat,mulai:p.mulai||st.awal||"",tempo:p.tempo||"",hari:st.hari}}catch(er){return null}};
 window.jcStatusProyek=function(pid){try{var p=E().proyek.filter(function(x){return x.id===pid})[0];return p?statusPx(p).s:""}catch(er){return""}};
 window.jcStatusRugi=function(){return E().proyek.filter(function(p){return statusPx(p).s==="Rugi"}).length};
 function daftarGrup(){
@@ -5344,7 +5345,9 @@ function E(){return window.EX()}
 function h(t){return String(t==null?"":t).replace(/[&<>"']/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]})}
 function rpf(n){return (n<0?"-":"")+"Rp"+Math.abs(Math.round(n)).toLocaleString("id-ID")}
 var TJ={modal:"Modal pengolahan",biaya:"Biaya",rawat:"Perawatan",hasil:"Hasil pengolahan",aset:"Aset tambang"};
-var ui={bln:"semua",fmt:"pdf"};
+var ui={bln:"semua",fmt:"pdf",menu:""};
+var ITCT=[["cetak","🖨️","Cetak"],["pdf","📄","PDF"],["docx","📝","Word (.docx)"],["pptx","📊","PowerPoint (.pptx)"],["xlsx","📈","Excel (.xlsx)"],["html","🌐","Berkas cetak (HTML)"],["wa-teks","💬","Ringkasan ke WhatsApp (teks)"],["wa-pdf","💬","PDF ke WhatsApp"],["wa-docx","💬","Word ke WhatsApp"],["wa-xlsx","💬","Excel ke WhatsApp"],["wa-pptx","💬","PowerPoint ke WhatsApp"],["drv-pdf","📤","PDF ke Drive"],["drv-docx","📤","Word ke Drive"],["drv-pptx","📤","PowerPoint ke Drive"],["drv-xlsx","📤","Excel ke Drive"],["drv-html","📤","HTML ke Drive"]];
+function menuCt(id){return '<div class="ctMenu" role="menu" style="position:absolute;z-index:15;top:calc(100% + 6px);left:0;min-width:230px;max-width:calc(100vw - 32px);max-height:70vh;overflow-y:auto;background:#fff;border:2px solid var(--line);border-radius:14px;box-shadow:0 12px 30px rgba(0,0,0,.2);padding:6px;display:grid;gap:2px">'+ITCT.map(function(x){return '<button type="button" role="menuitem" data-ct-aksi="'+x[0]+'" data-ct-px="'+h(id)+'" style="all:unset;box-sizing:border-box;cursor:pointer;padding:10px 12px;border-radius:10px;display:flex;gap:10px;align-items:center;font-weight:600;white-space:nowrap">'+x[1]+' <span>'+x[2]+'</span></button>'}).join("")+'</div>'}
 function namaBulan(m){try{return new Date(m+"-15").toLocaleDateString("id-ID",{month:"long",year:"numeric"})}catch(e){return m}}
 function semua(){return S.tx.filter(function(x){return x.usaha==="tambang"&&TJ[x.tj]})}
 function bulanAda(){var o={};semua().forEach(function(x){o[String(x.tgl).slice(0,7)]=1});return Object.keys(o).sort().reverse()}
@@ -5366,10 +5369,10 @@ function pilihan(){
 }
 function statusTeks(id){try{return id.indexOf("__")===0||!window.jcStatusProyek?"":String(window.jcStatusProyek(id)||"")}catch(er){return""}}
 function kartu(){
- var ms=bulanAda(),ps=pilihan(),sel='<label style="display:block;margin-bottom:10px">Periode laporan<select data-ct-bln><option value="semua"'+(ui.bln==="semua"?" selected":"")+'>Semua bulan</option>'+ms.map(function(m){return '<option value="'+m+'"'+(ui.bln===m?" selected":"")+'>'+h(namaBulan(m))+'</option>'}).join("")+'</select></label><label style="display:block;margin-bottom:10px">Jenis file untuk unduh<select data-ct-fmt>'+[["pdf","PDF"],["docx","Word (.docx)"],["xlsx","Excel (.xlsx)"],["pptx","PowerPoint (.pptx)"],["html","Berkas cetak (HTML)"]].map(function(f){return '<option value="'+f[0]+'"'+(ui.fmt===f[0]?" selected":"")+'>'+f[1]+'</option>'}).join("")+'</select></label>';
+ var ms=bulanAda(),ps=pilihan(),sel='<label style="display:block;margin-bottom:10px">Periode laporan<select data-ct-bln><option value="semua"'+(ui.bln==="semua"?" selected":"")+'>Semua bulan</option>'+ms.map(function(m){return '<option value="'+m+'"'+(ui.bln===m?" selected":"")+'>'+h(namaBulan(m))+'</option>'}).join("")+'</select></label>';
  var baris=ps.map(function(p,i){
   var r=ring(ambil(p.id,ui.bln)),st=statusTeks(p.id);
-  return '<div class="row" style="display:block;padding:10px 0;border-top:1px solid var(--line)"><div style="display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap"><div style="min-width:0;flex:1 1 180px"><b>'+(i===0?'📋 ':'⛏️ ')+h(p.nama)+'</b>'+(st?' <span class="pill" style="white-space:nowrap">'+h(st)+'</span>':'')+'<div class="k">'+(r.n?'Hasil '+rpf(r.ha)+' · Biaya '+rpf(r.mo+r.bi+r.ra)+' · <b class="'+(r.laba>=0?"pos":"neg")+'">'+(r.laba>=0?'Laba ':'Rugi ')+rpf(Math.abs(r.laba))+'</b> · '+r.n+' catatan':'Belum ada catatan untuk periode ini')+'</div></div><button type="button" class="btn sm" data-ct-cetak="'+h(p.id)+'">🖨️ Cetak</button><button type="button" class="btn line sm" data-ct-unduh="'+h(p.id)+'">⬇ Unduh</button></div></div>';
+  return '<div class="row" style="display:block;padding:10px 0;border-top:1px solid var(--line)"><div style="display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap"><div style="min-width:0;flex:1 1 180px"><b>'+(i===0?'📋 ':'⛏️ ')+h(p.nama)+'</b>'+(st?' <span class="pill" style="white-space:nowrap">'+h(st)+'</span>':'')+'<div class="k">'+(r.n?'Hasil '+rpf(r.ha)+' · Biaya '+rpf(r.mo+r.bi+r.ra)+' · <b class="'+(st==="Berproses"&&r.ha<=0?"":r.laba>=0?"pos":"neg")+'">'+(st==="Berproses"?(r.ha>0?(r.laba>=0?'Laba sementara ':'Rugi sementara '):'Belum ada hasil, uang keluar '):(r.laba>=0?'Laba ':'Rugi '))+rpf(Math.abs(r.laba))+'</b> · '+r.n+' catatan':'Belum ada catatan untuk periode ini')+'</div></div><div style="position:relative"><button type="button" class="btn sm" data-ct-menu="'+h(p.id)+'" aria-haspopup="menu" aria-expanded="'+(ui.menu===p.id)+'">🖨️ Cetak & unduh '+(ui.menu===p.id?'▴':'▾')+'</button>'+(ui.menu===p.id?menuCt(p.id):'')+'</div></div></div>';
  }).join("");
  return '<div class="card noprint" id="cetakTambangKartu" style="margin-top:16px;margin-bottom:16px;min-width:0"><h3>🖨️ Cetak laporan usaha tambang</h3><p class="k" style="margin:0 0 8px">Pilih laporan: keseluruhan proyek tambang atau satu proyek. Cetak langsung, atau unduh sebagai PDF, Word, Excel, PowerPoint atau HTML. Hanya membaca catatan Usaha Tambang yang sudah ada.</p>'+sel+baris+'<p id="ctMsg" class="k" role="status" style="margin:8px 0 0"></p></div>';
 }
@@ -5377,21 +5380,29 @@ function model(px){
  var e=E(),st0=e.set||{},t=ambil(px,ui.bln),r=ring(t),nm=px==="__semua"?"Keseluruhan proyek tambang":px==="__tanpa"?"Catatan tanpa proyek":(namaPx(px)||"Proyek"),st=statusTeks(px);
  var us=(st0.usaha||"").trim()||"J^C Finansial",kn=(st0.kontak||"").trim();
  var SE=[];
- SE.push({t:"Ringkasan",ket:"Margin "+(r.margin==null?"-":(Math.round(r.margin*10)/10).toString().replace(".",",")+"%")+" · "+r.n+" catatan"+(r.ton?" · hasil "+String(Math.round(r.ton*100)/100).replace(".",",")+" ton":""),cols:[{h:"Item"},{h:"Nominal",u:1}],rows:[["Modal pengolahan",r.mo],["Biaya",r.bi],["Perawatan",r.ra],["Hasil pengolahan",r.ha],[r.laba>=0?"Laba":"Rugi",r.laba],["Aset tambang dibeli (tidak masuk laba)",r.as]]});
+ var DT=px.indexOf("__")===0?null:(window.jcStatusDetail?window.jcStatusDetail(px):null);
+ function labHasil(s0,z){if(s0==="Berproses")return z.ha>0?(z.laba>=0?"Laba sementara (masih berproses)":"Rugi sementara (masih berproses)"):"Belum ada hasil (masih berproses): uang keluar";if(s0==="Selesai")return z.laba>=0?"Laba (proyek selesai)":"Rugi (proyek selesai)";if(s0==="Rugi")return "Rugi (status proyek: Rugi)";return z.laba>=0?"Laba":"Rugi"}
+ function ikon(s0){return s0==="Selesai"?"✅ Selesai":s0==="Rugi"?"🔻 Rugi":s0==="Berproses"?"⏳ Berproses":"-"}
+ var stSemua=(e.proyek||[]).map(function(p){return{p:p,d:window.jcStatusDetail?window.jcStatusDetail(p.id):null}}).filter(function(q){return q.d&&ambil(q.p.id,ui.bln).length});
+ var adaProses=DT?DT.s==="Berproses":stSemua.some(function(q){return q.d.s==="Berproses"});
+ if(DT)SE.push({t:"Status proyek",ket:"Berproses = pengolahan masih berjalan, laba/rugi belum final. Selesai = hasil sudah menutup biaya. Rugi = selesai/lewat jatuh tempo dan hasil belum menutup biaya.",cols:[{h:"Status"},{h:"Keterangan"},{h:"Mulai"},{h:"Jatuh tempo"}],rows:[[ikon(DT.s),DT.cat,DT.mulai||"-",DT.tempo||"-"]]});
+ else if(px==="__semua"&&stSemua.length)SE.push({t:"Status proyek",ket:"Berproses = pengolahan masih berjalan, laba/rugi belum final. Selesai = hasil sudah menutup biaya. Rugi = selesai/lewat jatuh tempo dan hasil belum menutup biaya.",cols:[{h:"Proyek"},{h:"Status"},{h:"Keterangan"},{h:"Jatuh tempo"}],rows:stSemua.map(function(q){return [q.p.nama,ikon(q.d.s),q.d.cat,q.d.tempo||"-"]})});
+ var LH=DT?labHasil(DT.s,r):(r.laba>=0?"Laba":"Rugi")+(adaProses?" (sebagian proyek masih berproses)":"");
+SE.push({t:"Ringkasan",ket:"Margin "+(r.margin==null?"-":(Math.round(r.margin*10)/10).toString().replace(".",",")+"%")+" · "+r.n+" catatan"+(adaProses?" · angka laba/rugi masih sementara":"")+(r.ton?" · hasil "+String(Math.round(r.ton*100)/100).replace(".",",")+" ton":""),cols:[{h:"Item"},{h:"Nominal",u:1}],rows:[["Modal pengolahan",r.mo],["Biaya",r.bi],["Perawatan",r.ra],["Hasil pengolahan",r.ha],[LH,r.laba],["Aset tambang dibeli (tidak masuk laba)",r.as]]});
  if(px==="__semua"){
   var ids=(e.proyek||[]).map(function(p){return p.id}).concat(["__tanpa"]),rows=[];
-  ids.forEach(function(id){var q=ambil(id,ui.bln);if(!q.length)return;var z=ring(q);rows.push([id==="__tanpa"?"Tanpa proyek":namaPx(id),z.mo,z.bi+z.ra,z.ha,z.laba])});
-  if(rows.length)SE.push({t:"Perbandingan per proyek",cols:[{h:"Proyek"},{h:"Modal",u:1},{h:"Biaya + perawatan",u:1},{h:"Hasil",u:1},{h:"Laba / rugi",u:1}],rows:rows});
+  ids.forEach(function(id){var q=ambil(id,ui.bln);if(!q.length)return;var z=ring(q);rows.push([id==="__tanpa"?"Tanpa proyek":namaPx(id),id==="__tanpa"?"-":ikon((window.jcStatusDetail&&window.jcStatusDetail(id)||{}).s),z.mo,z.bi+z.ra,z.ha,z.laba])});
+  if(rows.length)SE.push({t:"Perbandingan per proyek",cols:[{h:"Proyek"},{h:"Status"},{h:"Modal",u:1},{h:"Biaya + perawatan",u:1},{h:"Hasil",u:1},{h:"Laba / rugi",u:1}],rows:rows});
  }
  var bl={};t.forEach(function(x){var m=String(x.tgl).slice(0,7);(bl[m]=bl[m]||[]).push(x)});
- SE.push({t:"Rekap per bulan",cols:[{h:"Bulan"},{h:"Modal",u:1},{h:"Biaya + perawatan",u:1},{h:"Hasil",u:1},{h:"Laba / rugi",u:1}],rows:Object.keys(bl).sort().map(function(m){var z=ring(bl[m]);return [namaBulan(m),z.mo,z.bi+z.ra,z.ha,z.laba]})});
+ SE.push({t:"Rekap per bulan",ket:adaProses?"Selama proyek masih berproses, kolom laba/rugi adalah angka sementara.":"",cols:[{h:"Bulan"},{h:"Modal",u:1},{h:"Biaya + perawatan",u:1},{h:"Hasil",u:1},{h:"Laba / rugi",u:1}],rows:Object.keys(bl).sort().map(function(m){var z=ring(bl[m]);return [namaBulan(m),z.mo,z.bi+z.ra,z.ha,z.laba]})});
  SE.push({t:"Rincian catatan",ket:"Sesuai yang Anda input di transaksi tambang.",cols:[{h:"Tanggal"},{h:"Jenis"},{h:"Keterangan"},{h:"Nominal",u:1}],rows:t.map(function(x){var p=pxId(x),n=p?namaPx(p):"";return [String(x.tgl),TJ[x.tj],String(x.cat||"")+(px==="__semua"&&n?" · "+n:""),+x.nom||0]})});
  var per=ui.bln==="semua"?"Semua bulan":namaBulan(ui.bln);
  return {judul:"Laporan Usaha Tambang",usaha:us,nm:nm,
   sub:us+(kn?" ("+kn+")":"")+" · "+nm+(st?" ("+st+")":"")+" · "+per+" · dibuat "+tgl(0),
-  sek:SE,cetak:false,ket:(r.laba>=0?"Laba ":"Rugi ")+rpf(Math.abs(r.laba)),
-  kpi:[["Hasil",r.ha],["Modal + biaya + perawatan",r.mo+r.bi+r.ra],[r.laba>=0?"Laba":"Rugi",r.laba],["Aset tambang dibeli",r.as]],
-  poin:[{t:nm+" · "+per+": hasil "+rpf(r.ha)+", modal "+rpf(r.mo)+", biaya "+rpf(r.bi)+", perawatan "+rpf(r.ra)+", "+(r.laba>=0?"laba ":"rugi ")+rpf(Math.abs(r.laba))+"."}]};
+  sek:SE,cetak:false,ket:(DT?ikon(DT.s)+" · ":"")+LH+" "+rpf(Math.abs(r.laba)),
+  kpi:[["Hasil",r.ha],["Modal + biaya + perawatan",r.mo+r.bi+r.ra],[LH,r.laba],["Aset tambang dibeli",r.as]],
+  poin:[{t:nm+(DT?" ("+DT.s+")":"")+" · "+per+": hasil "+rpf(r.ha)+", modal "+rpf(r.mo)+", biaya "+rpf(r.bi)+", perawatan "+rpf(r.ra)+", "+LH.toLowerCase()+" "+rpf(Math.abs(r.laba))+"."+(DT?" Status: "+DT.cat:"")}]};
 }
 function sel(c,col){return col.u?rpf(c):h(c)}
 function laporan(px){
@@ -5402,19 +5413,46 @@ function laporan(px){
  return o+'<div class="ctFoot"><span>'+h(d.usaha)+'</span><span>Laporan Usaha Tambang</span></div>';
 }
 function namaBerkas(px,ext){var nm=px==="__semua"?"keseluruhan":px==="__tanpa"?"tanpa-proyek":namaPx(px);nm=String(nm||"proyek").toLowerCase().replace(/[^a-z0-9]+/g,"-").replace(/^-|-$/g,"")||"proyek";var stp="";try{stp=window.jcStamp?window.jcStamp():""}catch(er){}return "laporan-tambang-"+nm+(ui.bln==="semua"?"":"-"+ui.bln)+(stp?"-"+stp:"")+"."+ext}
-function htmlBerkas(px){return '<!doctype html><html lang="id"><head><meta charset="utf-8"><title>Laporan Usaha Tambang</title><style>'+CSSB+'</style></head><body><div id="cetakTmb" class="cetakFile">'+laporan(px)+'</div></body></html>'}
+function htmlBerkas(px){return '<!doctype html><html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Laporan Usaha Tambang</title><style>'+CSSB+'</style></head><body><div id="cetakTmb" class="cetakFile">'+laporan(px)+'</div></body></html>'}
 function pesan(t){var m=document.getElementById("ctMsg");if(m)m.textContent=t}
 var sibukCt=false;
-async function unduh(px,fm){
+async function unduh(px,fm,kirim){
  if(sibukCt)return;var en=window.jcLapEngine;if(!en){pesan("Fitur unduh belum siap. Buka halaman Laporan lalu coba lagi.");return}
  sibukCt=true;
  try{
   var nf=namaBerkas(px,fm==="html"?"html":en.FORMAT[fm]?en.FORMAT[fm].ext:fm),data,F=en.FORMAT[fm];
   pesan("Menyiapkan "+(F?F.n:"HTML")+"…");
-  if(fm==="html"){await en.simpanFile(nf,htmlBerkas(px));pesan("File siap: "+nf+". Buka di browser lalu cetak atau simpan sebagai PDF.")}
-  else{await en.muatPustaka(fm);data=await F.f(model(px));if(data instanceof Blob&&data.type!==F.mime)data=new Blob([data],{type:F.mime});await en.simpanFile(nf,data);pesan("File "+F.n+" siap: "+nf)}
+  var nmF=F?F.n:"HTML",mime=F?F.mime:"text/html";
+  if(fm==="html")data=new Blob([htmlBerkas(px)],{type:"text/html"});
+  else{await en.muatPustaka(fm);data=await F.f(model(px));if(data instanceof Blob&&data.type!==F.mime)data=new Blob([data],{type:F.mime})}
+  if(kirim){
+   var wa=kirim==="wa",r=await en.bagikanLap(nf,data,mime);
+   if(r==="ok"){pesan("✓ "+nmF+" dibagikan. "+(wa?"Pilih WhatsApp lalu kontak atau grup tujuan.":"Pilih Drive dan folder Anda."));sibukCt=false;return}
+   if(r==="batal"){pesan("Dibatalkan.");sibukCt=false;return}
+   await en.simpanFile(nf,data);
+   pesan("Berbagi tidak tersedia untuk "+nmF+", file diunduh: "+nf+". "+(wa?"Kirim lewat WhatsApp dengan tombol lampiran (📎) dan pilih file dari unduhan.":"Unggah ke Drive dari unduhan."));sibukCt=false;return;
+  }
+  await en.simpanFile(nf,data);
+  pesan(fm==="html"?"File siap: "+nf+". Buka di browser lalu cetak atau simpan sebagai PDF.":"File "+F.n+" siap: "+nf);
  }catch(er){pesan(en.pesanSalah(er,fm))}
  sibukCt=false;
+}
+function teksWaCt(px){
+ var d=model(px),rr=function(n){return (n<0?"-":"")+"Rp"+Math.abs(Math.round(n)).toLocaleString("id-ID")},t="*"+d.judul+"*\n"+d.usaha+"\n"+d.nm+"\n";
+ t+="\n"+d.kpi.map(function(x){return "• "+x[0]+": "+rr(x[1])}).join("\n");
+ t+="\n\n"+d.ket+"\n\n"+d.poin.map(function(x){return "– "+x.t}).join("\n")+"\n\n_Dibuat dengan J^C Finansial · "+tgl(0)+"_";
+ if(t.length>1800)t=t.slice(0,1780)+"…";return t;
+}
+window.jcTeksWaTambang=teksWaCt;
+function waTeksCt(px){
+ try{var u="https://wa.me/?text="+encodeURIComponent(teksWaCt(px)),w=null;try{w=window.open(u,"_blank","noopener")}catch(e){}if(!w)location.href=u;pesan("Membuka WhatsApp… pilih kontak atau grup, lalu kirim. Teks ringkasan sudah terisi dan bisa Anda ubah dulu.")}catch(e){pesan("Gagal membuka WhatsApp. Coba PDF ke WhatsApp.")}
+}
+function cetakCt(id){
+ bersih();
+ var d=document.createElement("div");d.id="cetakTmb";d.innerHTML=laporan(id);document.body.appendChild(d);document.body.classList.add("cetakTmb");
+ var m=document.getElementById("ctMsg");
+ window.addEventListener("afterprint",bersih,{once:true});
+ setTimeout(function(){try{window.print()}catch(er){if(m)m.textContent="Cetak tidak bisa dibuka di sini. Buka aplikasi lewat Chrome lalu coba lagi.";bersih()}setTimeout(function(){if(document.getElementById("cetakTmb"))bersih()},60000)},60);
 }
 function bersih(){document.body.classList.remove("cetakTmb");var b=document.getElementById("cetakTmb");if(b)b.remove()}
 var st=document.createElement("style");
@@ -5427,15 +5465,18 @@ V.laporan=function(x){var out=lv(x);try{var k=kartu(),r=out.replace(/(<div class
 document.addEventListener("change",function(ev){var t=ev.target;if(t&&t.matches&&t.matches("[data-ct-bln]")){ui.bln=t.value==="semua"||/^\d{4}-\d{2}$/.test(t.value)?t.value:"semua";draw()}});
 document.addEventListener("change",function(ev){var t=ev.target;if(t&&t.matches&&t.matches("[data-ct-fmt]")&&/^(pdf|docx|xlsx|pptx|html)$/.test(t.value))ui.fmt=t.value});
 document.addEventListener("click",function(ev){
- var u=ev.target.closest&&ev.target.closest("[data-ct-unduh]");if(u){unduh(u.dataset.ctUnduh,ui.fmt);return}
- var b=ev.target.closest&&ev.target.closest("[data-ct-cetak]");if(!b)return;
- var id=b.dataset.ctCetak;bersih();
- var d=document.createElement("div");d.id="cetakTmb";d.innerHTML=laporan(id);document.body.appendChild(d);document.body.classList.add("cetakTmb");
- var m=document.getElementById("ctMsg");
- window.addEventListener("afterprint",bersih,{once:true});
- setTimeout(function(){try{window.print()}catch(er){if(m)m.textContent="Cetak tidak bisa dibuka di sini. Buka aplikasi lewat Chrome lalu coba lagi.";bersih()}setTimeout(function(){if(document.getElementById("cetakTmb"))bersih()},60000)},60);
+ var t=ev.target,mb=t.closest&&t.closest("[data-ct-menu]");
+ if(mb){ui.menu=ui.menu===mb.dataset.ctMenu?"":mb.dataset.ctMenu;draw();return}
+ var a=t.closest&&t.closest("[data-ct-aksi]");
+ if(a){var k=a.dataset.ctAksi,px=a.dataset.ctPx;ui.menu="";draw();
+  if(k==="cetak")cetakCt(px);
+  else if(k==="wa-teks")waTeksCt(px);
+  else{var m=/^(wa|drv)-(\w+)$/.exec(k);if(m)unduh(px,m[2],m[1]);else if(/^(pdf|docx|xlsx|pptx|html)$/.test(k))unduh(px,k,"")}
+  return}
+ if(ui.menu&&!(t.closest&&t.closest(".ctMenu"))){ui.menu="";draw()}
 });
-window.jcCetakTambang={html:laporan};
+document.addEventListener("keydown",function(ev){if(ev.key==="Escape"&&ui.menu){ui.menu="";draw()}});
+window.jcCetakTambang={html:laporan,cetak:cetakCt};
 })();
 </script>
 
