@@ -3410,7 +3410,7 @@ function infoAuto(){
  var o=LV(),on=o.on!==false,st;
  if(!on)st='<b>Mati</b>';else if(!navigator.onLine)st='<b>Menunggu internet</b>';else if(galat)st='<b class="neg">Gagal mengambil harga</b> ('+esc(galat)+')';else if(o.t)st='<b>Aktif</b> · diperbarui '+jam(o.t);else st='<b>Aktif</b> · menunggu harga pertama';
  var nb=(typeof Notification!=="undefined"&&Notification.permission==="default")?' <button class="btn line sm" data-auto="notif" type="button">🔔 Izinkan notifikasi HP</button>':'';
- return '<div id="autoHarga" class="k" style="margin:0 0 10px;display:flex;flex-wrap:wrap;gap:8px;align-items:center"><span>📡 Harga otomatis: '+st+'</span><button class="btn line sm" data-auto="now" type="button">Perbarui sekarang</button><button class="btn line sm" data-auto="tog" type="button">'+(on?"Matikan":"Aktifkan")+'</button>'+nb+'</div>'
+ return '<div id="autoHarga" class="k" style="margin:0 0 10px;display:flex;flex-wrap:wrap;gap:8px;align-items:center"><span>📡 Harga otomatis: '+st+'</span><button class="btn line sm" data-auto="now" type="button">Perbarui sekarang</button><button class="btn line sm" data-auto="tog" type="button">'+(on?"Matikan":"Aktifkan")+'</button><button class="btn line sm" data-auto="kini" type="button" aria-pressed="'+kiniOto()+'">Harga kini ikut otomatis: '+(kiniOto()?"Aktif":"Mati")+'</button>'+nb+'</div>'
 }
 function pasangInfo(){var el=document.getElementById("autoHarga");if(!el)return;var t=document.createElement("div");t.innerHTML=infoAuto();el.replaceWith(t.firstChild)}
 function jf(u){var c=window.AbortController?new AbortController():null,t=setTimeout(function(){c&&c.abort()},12000);return fetch(u,c?{signal:c.signal}:{}).then(function(r){clearTimeout(t);if(!r.ok)throw new Error("HTTP "+r.status);return r.json()})}
@@ -3428,7 +3428,15 @@ function ambilHarga(paksa){
    if(!got)throw new Error("harga kosong");n.t=Date.now();LVs(n);galat=""});
  }).catch(function(er){galat=String(er&&er.message||"jaringan").slice(0,40)}).then(function(){sibuk=false;setelahAmbil()});
 }
+function kiniOto(){return LV().kini!==false}
+function selaraskanKini(){
+ if(!kiniOto()||!autoOn())return false;var ch=false;
+ S.kripto.forEach(function(x){if(+x.jual>0||x.jualTx)return;var u=String(x.koin||"").toUpperCase(),lv=liveP(u);if(!(lv>0))return;
+  if(!wajarLive(u,lv,+x.kini||0))return;if(Math.abs((+x.kini||0)-lv)>1e-9){x.kini=lv;ch=true}});
+ if(ch)save();return ch;
+}
 function setelahAmbil(){
+ try{selaraskanKini()}catch(e){}
  var a=document.activeElement,edit=a&&/^(INPUT|SELECT|TEXTAREA)$/.test(a.tagName)&&document.getElementById("v")&&document.getElementById("v").contains(a);
  if(location.hash==="#kripto"&&!edit){draw()}else{pasangInfo();var b=document.getElementById("alarmBar");if(b)b.remove();bannerAlarm()}
  kabarkan();
@@ -3450,6 +3458,7 @@ document.addEventListener("click",function(ev){
  var b=ev.target.closest&&ev.target.closest("[data-auto]");if(!b)return;var k=b.dataset.auto;
  if(k==="now"){galat="";ambilHarga(true);pasangInfo()}
  if(k==="tog"){var o=LV();o.on=o.on===false;LVs(o);draw();if(o.on)ambilHarga(true)}
+ if(k==="kini"){var o2=LV();o2.kini=o2.kini===false;LVs(o2);if(o2.kini)selaraskanKini();draw()}
  if(k==="notif"&&typeof Notification!=="undefined"){Notification.requestPermission().then(function(){pasangInfo()})}
 });
 window.addEventListener("online",function(){galat="";ambilHarga(false)});
@@ -3479,7 +3488,7 @@ function kartuAlarm(j){
   var lain=(window.KOIN_POP||[]).filter(function(c){return !seen[c]});
   opt='<label>Koin<select name="j" data-alj>'+(mine.length?'<optgroup label="Koin Anda">'+mine.map(function(c){return '<option>'+esc(c)+'</option>'}).join("")+'</optgroup>':'')+'<optgroup label="Koin lain">'+lain.map(function(c){return '<option>'+c+'</option>'}).join("")+'</optgroup><option value="__manual">✍️ Manual (ketik sendiri)</option></select></label><label id="alJm" style="display:none">Kode koin<input name="jm" maxlength="12" placeholder="mis. PEPE"></label>'}
  if(j==="emas")opt='<label>Sumber harga<select name="src"><option value="dunia">Emas dunia (otomatis)</option><option value="antam">Antam harga jual (otomatis)</option><option value="buyback">Antam buyback / jual kembali (otomatis)</option><option value="manual">Harga yang saya isi (manual)</option></select></label>';
- return '<div class="card" style="margin-bottom:16px"><h3>🔔 Alarm harga</h3><p class="k" style="margin:0 0 8px">'+(j!=="emas"?'Harga diambil otomatis dari CoinGecko (Rupiah) saat aplikasi terbuka dan terhubung internet, khusus untuk alarm. Harga kini pada posisi Anda tidak diubah. Jika harga otomatis belum ada, alarm memakai harga yang Anda isi sendiri.':'Pilih sumber harga untuk tiap alarm. Sumber otomatis (emas dunia atau Antam) diambil lewat Worker Anda dan ikut dikirim sebagai notifikasi HP walau aplikasi ditutup. Sumber manual memakai harga yang Anda isi sendiri di halaman ini dan hanya menyala saat aplikasi dibuka.')+'</p>'+(j!=="emas"?infoAuto():(window.jcEmasInfo?window.jcEmasInfo():''))+
+ return '<div class="card" style="margin-bottom:16px"><h3>🔔 Alarm harga</h3><p class="k" style="margin:0 0 8px">'+(j!=="emas"?'Harga diambil otomatis dari CoinGecko (Rupiah) saat aplikasi terbuka dan terhubung internet, dan dipakai juga untuk mengisi Harga kini posisi Anda secara otomatis (bisa dimatikan dengan tombol "Harga kini ikut otomatis"). Harga yang tidak wajar diabaikan. Jika harga otomatis belum ada, dipakai harga yang Anda isi sendiri.':'Pilih sumber harga untuk tiap alarm. Sumber otomatis (emas dunia atau Antam) diambil lewat Worker Anda dan ikut dikirim sebagai notifikasi HP walau aplikasi ditutup. Sumber manual memakai harga yang Anda isi sendiri di halaman ini dan hanya menyala saat aplikasi dibuka.')+'</p>'+(j!=="emas"?infoAuto():(window.jcEmasInfo?window.jcEmasInfo():''))+
  ('<form class="form" data-alarm="'+j+'" style="display:flex;flex-wrap:wrap;gap:8px;align-items:end">'+opt+'<label>Bila harga<select name="arah"><option value="atas">naik ke atau di atas</option><option value="bawah">turun ke atau di bawah</option></select></label><label>Harga (Rp)<input name="h" type="number" min="0" step="any" inputmode="decimal" required></label><button class="btn sm" type="submit">Pasang alarm</button></form>')+
  (l.length?'<div class="scroll" style="margin-top:8px"><table class="tbl"><tr><th>Aset</th><th>Kondisi</th><th class="r">Harga sekarang</th><th>Status</th><th></th></tr>'+l.map(function(a){var v=harga(a);return '<tr><td>'+esc(a.j==="emas"?NAMA_EM[srcEm(a)]:a.j)+'</td><td>'+(a.arah==="atas"?"≥ ":"≤ ")+rpd(a.h)+'</td><td class="r">'+(a.j!=="emas"&&!adaPos(a.j)?'<input type="number" min="0" step="any" inputmode="decimal" value="'+(v>0?v:"")+'" placeholder="isi harga" data-hk="'+esc(String(a.j).toUpperCase())+'" aria-label="Harga sekarang '+esc(a.j)+'" style="width:130px;padding:6px 10px">':(v>0?rpd(v):(a.j==="emas"&&srcEm(a)!=="manual"?"menunggu harga":"belum diisi")))+'</td><td><span class="'+(kena(a)?"neg":"k")+'">'+(kena(a)?"Tercapai":"Menunggu")+'</span></td><td class="r"><button class="x" aria-label="Hapus alarm" data-alarmdel="'+esc(a.id)+'">✕</button></td></tr>'}).join("")+'</table></div>':"")+'</div>';
 }
