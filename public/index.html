@@ -769,14 +769,15 @@ function ekstra(){
  if(h)v.insertAdjacentHTML("afterbegin",h);
 }
 var pm=V.profile;
-V.profile=function(h){return '<div class="prof">'+pm(h)+kartuCadangan()+'</div>'};
+V.profile=function(h){return '<div class="prof">'+pm(h)+'</div>'};
+window.jcKartuCadangan=function(){return kartuCadangan()};
 var mm=V.menu;
 V.menu=function(h){var s=mm(h),n=ingat();if(!n)return s;var a='<div class="grid">';return s.replace(a,function(){return n+a})};
 function ingat(){
  if(!(S.tx.length||S.neraca.length))return "";
  var t=S.cadangan||0,hari=t?(Date.now()-t)/864e5:999;
  if(hari<7)return "";
- return '<div class="card" style="margin-bottom:16px;display:flex;gap:12px;align-items:center;justify-content:space-between;flex-wrap:wrap"><span>'+(t?"Terakhir dicadangkan "+Math.floor(hari)+" hari lalu.":"Data Anda belum pernah dicadangkan ke file.")+'</span><a class="btn sm" href="#profile" style="text-decoration:none">Buat cadangan</a></div>';
+ return '<div class="card" style="margin-bottom:16px;display:flex;gap:12px;align-items:center;justify-content:space-between;flex-wrap:wrap"><span>'+(t?"Terakhir dicadangkan "+Math.floor(hari)+" hari lalu.":"Data Anda belum pernah dicadangkan ke file.")+'</span><a class="btn sm" href="#alat" style="text-decoration:none">Buat cadangan</a></div>';
 }
 function diag(){
  var w=terakhir?new Date(terakhir).toLocaleTimeString("id-ID",{hour:"2-digit",minute:"2-digit"}):"-";
@@ -787,7 +788,7 @@ function diag(){
 function kartuCadangan(){
  var t=S.cadangan?new Date(S.cadangan).toLocaleString("id-ID"):"belum pernah";
  var inti=col?"Data Anda tersinkron otomatis antar perangkat lewat akun Claude Anda dan hanya terlihat oleh Anda.":"Catatan tersimpan di perangkat ini. Untuk memakai di perangkat lain, aktifkan Sinkron antar perangkat di Pengaturan atau unduh cadangan.";
- return '<div class="card" style="margin-top:16px"><h3>☁️ Sinkron dan cadangan</h3><p class="k" style="margin:0 0 8px">'+inti+' Untuk cadangan ke Google Drive, tekan tombol 📤 lalu pilih Drive dan folder Anda. Berkas .json dan .csv tidak terenkripsi; untuk yang terenkripsi pakai Kesehatan data di Dashboard atau cadangan server.</p><p class="k" style="margin:0 0 12px">Terakhir dicadangkan: <b>'+esc(t)+'</b></p>'+diag()+'<div class="bgrp c"><button class="btn sm" data-bk="json">Unduh cadangan (.json)</button><button class="btn line sm" data-bk="csv">Unduh transaksi (.csv)</button><button class="btn line sm" data-bk="drv-json">📤 Cadangan ke Drive</button><button class="btn line sm" data-bk="drv-csv">📤 Transaksi ke Drive</button><label class="btn line sm pilihfile" style="position:relative;overflow:hidden;cursor:pointer">Pulihkan dari file<input id="bkfile" type="file" accept=".json,application/json,text/plain" style="position:absolute;top:0;left:0;width:100%;height:100%;opacity:0;cursor:pointer;padding:0;border:0;margin:0"></label><button class="btn line sm" data-bk="demo">Hapus data contoh</button></div></div>';
+ return '<div class="card" style="margin-top:16px"><h3>☁️ Sinkron dan cadangan</h3><p class="k" style="margin:0 0 8px">'+inti+' Untuk cadangan ke Google Drive, tekan tombol 📤 lalu pilih Drive dan folder Anda. Berkas .json dan .csv tidak terenkripsi; untuk yang terenkripsi pakai Kesehatan data (kotak di atas) atau cadangan server.</p><p class="k" style="margin:0 0 12px">Terakhir dicadangkan: <b>'+esc(t)+'</b></p>'+diag()+'<div class="bgrp c"><button class="btn sm" data-bk="json">Unduh cadangan (.json)</button><button class="btn line sm" data-bk="csv">Unduh transaksi (.csv)</button><button class="btn line sm" data-bk="drv-json">📤 Cadangan ke Drive</button><button class="btn line sm" data-bk="drv-csv">📤 Transaksi ke Drive</button><label class="btn line sm pilihfile" style="position:relative;overflow:hidden;cursor:pointer">Pulihkan dari file<input id="bkfile" type="file" accept=".json,application/json,text/plain" style="position:absolute;top:0;left:0;width:100%;height:100%;opacity:0;cursor:pointer;padding:0;border:0;margin:0"></label><button class="btn line sm" data-bk="demo">Hapus data contoh</button></div></div>';
 }
 
 /* ---------- aksi ---------- */
@@ -1371,7 +1372,7 @@ function catatan(kind){
 }
 function isi(){
  var c=cfg(),h="";
- if(!siap(c))return '<p class="k" style="margin:0">Hubungkan Sinkron antar perangkat dulu di <a href="#alat">Pengaturan</a> (alamat Worker dan token). Cadangan di server memakai Worker yang sama.</p>';
+ if(!siap(c))return '<p class="k" style="margin:0">Hubungkan dulu kotak Sinkron antar perangkat di bawah (alamat Worker dan token). Cadangan di server memakai Worker yang sama.</p>';
  if(!aktif())return '<p class="k" style="margin:0">Aktifkan <b>Enkripsi data</b> di <a href="#alat">Pengaturan</a> dulu. Server hanya menerima cadangan yang sudah dienkripsi.</p>';
  h+='<label style="display:flex;gap:10px;align-items:flex-start;margin:0 0 10px;cursor:pointer"><input type="checkbox" data-srv="auto"'+(otomatis()?' checked':'')+' style="margin-top:3px"><span><b>Simpan otomatis</b><br><span class="k">Setiap ada perubahan (paling cepat sekali tiap 10 menit), saat Keluar, dan saat aplikasi ditutup. Yang dikirim: data lengkap dan transaksi (CSV), keduanya terenkripsi.</span></span></label>';
  var t=+lsg(K_T)||0;
@@ -1478,17 +1479,15 @@ document.addEventListener("click",function(e){
 });
 document.addEventListener("change",function(e){var t=e.target;if(t&&t.dataset&&t.dataset.srv==="auto"){lss(K_AUTO,t.checked?"1":"0");pesan=t.checked?"Simpan otomatis dinyalakan.":"Simpan otomatis dimatikan.";segar()}});
 var cs=document.createElement("style");cs.textContent=".srvlist{max-height:min(50vh,420px)}.srvrow{padding:10px 12px;border-bottom:1px solid var(--line)}.srvrow:last-child{border-bottom:0}";document.head.appendChild(cs);
-var pf0=V.profile;
-V.profile=function(h){
+window.jcKartuServer=function(){
  var k='<div class="card" style="margin-top:16px;min-width:0"><h3>☁️ Cadangan di server</h3><p class="k" style="margin:0 0 10px">Salinan terenkripsi disimpan di server Anda. Server tidak bisa membaca isinya.</p><div id="srvBk">'+isi()+'</div></div>';
- var r=pf0(h);
  setTimeout(function(){if(daftar===null&&siap(cfg())&&aktif())muat()},60);
- return /<\/div>\s*$/.test(r)?r.replace(/<\/div>\s*$/,k+"</div>"):r+k;
+ return k;
 };
 })();
 </script>
 <script type="text/jc-app">
-/* Laporan Tabungan & Piutang: tampil di Neraca, Transaksi, Dashboard, dan Anggaran. */
+/* Laporan Tabungan, Piutang & Aset: tampil di Neraca Awal dan Laporan saja. */
 (function(){
 "use strict";
 function bulanIni(){return tgl(0).slice(0,7)}
@@ -1522,7 +1521,7 @@ var d=draw;
 draw=function(){
  d();
  var v=$("#v"),h=(location.hash||"").slice(1);
- if(!v||["neraca","transaksi","dashboard","anggaran","tambang","emas","kripto"].indexOf(h)<0)return;
+ if(!v||["neraca","laporan"].indexOf(h)<0)return;
  var o=document.getElementById("laporanTP");if(o)o.remove();
  v.insertAdjacentHTML("beforeend",kartuLaporan());
 };
@@ -1626,7 +1625,7 @@ function temuan(){
 }
 function kartuCek(){
  var r=temuan();
- var h='<div class="card" id="cekGanda" style="margin-top:16px"><h3>🔎 Cek data ganda</h3>';
+ var h='<div class="card" id="cekGanda" style="margin-top:16px"><h3>🔎 Cek saldo ganda</h3>';
  if(!r.length)return h+'<p class="k pos" style="margin:0"><b>Tidak ada data ganda.</b> Saldo Tabungan dan Piutang = saldo awal di Neraca + transaksi.</p></div>';
  return h+r.map(function(x){return '<div class="row"><div class="k" style="color:var(--ink)">'+esc(x.t)+'</div>'+(x.aksi?'<div style="margin-top:6px">'+x.aksi+'</div>':'')+'</div>'}).join("")+'</div>';
 }
@@ -1658,8 +1657,8 @@ st.textContent=".ring{padding:10px 14px!important}.ring summary{cursor:pointer;f
 document.head.appendChild(st);
 
 var TOG=[
- {id:"cekGanda",k:"cek",l:"🔎 Cek data ganda",n:function(c){return c.querySelectorAll(".row").length}},
- {id:"cekTrxGanda",k:"t_ctg",l:"🔎 Cek data ganda",n:function(c){return c.querySelectorAll(".row").length}},
+ {id:"cekGanda",k:"cek",l:"🔎 Cek saldo ganda",n:function(c){return c.querySelectorAll(".row").length}},
+ {id:"cekTrxGanda",k:"t_ctg",l:"🔎 Cek transaksi ganda",n:function(c){return c.querySelectorAll(".row").length}},
  {id:"cekKeluar",k:"t_ck",l:"🔍 Periksa pengeluaran",n:function(){return window.jcYatimCrypto?window.jcYatimCrypto():0}},
  {id:"peringatanAng",k:"t_ang",l:"🔔 Peringatan anggaran",n:function(c){return c.querySelectorAll(".row").length}},
  {id:"peringatanTm",k:"t_tm",l:"🔔 Notifikasi tambang",n:function(c){var h=c.querySelector("summary,h3");return /^(✅|ℹ️)/.test((h&&h.textContent||"").trim())?0:c.querySelectorAll(".row").length}},
@@ -3954,12 +3953,11 @@ function kartuSehat(){
   '<div class="bgrp" style="margin-top:10px"><button class="btn sm" type="button" data-enc="cad">⬇ Unduh cadangan</button>'+(enc?'<button class="btn line sm" type="button" data-drv="1">📤 Bagikan ke Drive</button>':'')+(sy&&enc?'<button class="btn line sm" type="button" data-sync="kirim">☁ Kirim ke server</button>':'')+'</div><p class="k" id="sehatMsg" role="status" style="margin:8px 0 0">'+(usia!=null&&usia>batasCad()?'Sudah lebih dari '+batasCad()+' hari. Disarankan mengunduh cadangan.':'')+'</p>'+
   '<div style="margin-top:10px;display:flex;gap:8px;align-items:center;flex-wrap:wrap"><button class="btn line sm" type="button" data-uji="buka">🔍 Uji cadangan</button><label class="k" style="margin:0">Ingatkan tiap <select data-cadhari="1" style="font:inherit;padding:2px 4px">'+[3,7,14,30].map(function(n){return '<option value="'+n+'"'+(n===batasCad()?' selected':'')+'>'+n+' hari</option>'}).join("")+'</select></label></div><div id="ujiPanel" hidden style="margin-top:10px;padding:10px;border:1px dashed var(--line);border-radius:10px"><p class="k" style="margin:0 0 8px">Pilih file cadangan (.jcx, .jcx.txt, atau .json). Aplikasi hanya memeriksa isinya, <b>data Anda tidak diubah</b>.</p><label class="btn line sm" style="cursor:pointer;display:inline-block">Pilih file<input id="ujiFile" type="file" accept=".jcx,.json,.txt,text/plain,application/json" style="position:absolute;opacity:0;width:1px;height:1px"></label> <span id="ujiNama" class="k"></span><div style="margin-top:8px"><input id="ujiPw" type="password" placeholder="Kata sandi enkripsi (untuk .jcx)" autocomplete="off" style="width:100%;max-width:300px;font:inherit;padding:8px;border-radius:8px;border:1px solid var(--line)"></div><div style="margin-top:8px"><button class="btn sm" type="button" data-uji="go">Periksa</button></div><p id="ujiHasil" class="k" role="status" style="margin:8px 0 0"></p></div></div>'
 }
-var dash1=V.dashboard;
-V.dashboard=function(h){return ins(dash1(h),kartuSehat())};
+window.jcKartuSehat=function(){return kartuSehat()};
 document.addEventListener("click",function(ev){
  var d=ev.target.closest&&ev.target.closest("[data-drv]");if(!d)return;
  var t=null;try{t=window.JCENC&&JCENC.cadangan&&JCENC.cadangan()}catch(e){}
- if(!t){setSehat("Cadangan butuh enkripsi aktif. Aktifkan di halaman Profile.",true);return}
+ if(!t){setSehat("Cadangan butuh enkripsi aktif. Aktifkan di Pengaturan, bagian Enkripsi data.",true);return}
  var nama="cadangan-jc-finansial-"+jcStamp()+".jcx.txt",f=null; /* Chrome hanya mengizinkan bagikan berkas teks/gambar/PDF; isinya tetap cadangan terenkripsi yang sama */
  try{f=new File([t],nama,{type:"text/plain"})}catch(e){}
  function unduh(pesan){var b=document.querySelector('#sehatKartu [data-enc="cad"]');if(b)b.click();setTimeout(function(){setSehat(pesan)},900)}
@@ -4021,12 +4019,12 @@ document.addEventListener("click",function(ev){
   var iv=setInterval(function(){n++;var c=syncCfg();
    if(c.pushed&&c.pushed!==before&&!c.dirty){clearInterval(iv);draw();setSehat("✓ Terkirim ke server.")}
    else if(document.getElementById("jcSyncBar")){clearInterval(iv);setSehat("Data di server berbeda dengan perangkat ini. Pilih tindakan pada kotak di bawah layar.",true)}
-   else if(n>=12){clearInterval(iv);setSehat("Belum berhasil. Periksa internet, lalu coba lagi atau lihat Profile, bagian Sinkron.",true)}
+   else if(n>=12){clearInterval(iv);setSehat("Belum berhasil. Periksa internet, lalu coba lagi atau lihat Pengaturan, bagian Sinkron.",true)}
   },700);return}
  var b=ev.target.closest&&ev.target.closest('[data-enc="cad"]');
  if(b){var ok=false;try{ok=!!(window.JCENC&&JCENC.cadangan&&JCENC.cadangan())}catch(e){}
   if(ok){E().cadFile=iso();setTimeout(function(){save();draw()},400)}
-  else{var m=document.getElementById("sehatMsg");if(m){m.textContent="Cadangan butuh enkripsi aktif. Aktifkan di halaman Profile.";m.className="k neg"}}
+  else{var m=document.getElementById("sehatMsg");if(m){m.textContent="Cadangan butuh enkripsi aktif. Aktifkan di Pengaturan, bagian Enkripsi data.";m.className="k neg"}}
   return}
  var a=ev.target.closest&&ev.target.closest("[data-cadack]");
  if(a){E().ack.cad=tgl(0);save();draw()}
@@ -5636,7 +5634,7 @@ function baris(x,i,asli){
 }
 var JUDUL={sama:"Persis sama",mirip:"Mirip: tanggal dan nominal sama",dekat:"Mirip: catatan dan nominal sama, tanggal berdekatan"};
 function kartu(){
- var t=temuan(),o='<div class="card noprint" id="cekTrxGanda" style="margin-bottom:16px;min-width:0"><h3>🔎 Cek data ganda transaksi</h3>';
+ var t=temuan(),o='<div class="card noprint" id="cekTrxGanda" style="margin-bottom:16px;min-width:0"><h3>🔎 Cek transaksi ganda</h3>';
  if(!t.length)return o+'<p class="k pos" style="margin:0"><b>Tidak ada transaksi ganda.</b> Dicek dari tanggal, jenis, nominal, kategori dan catatan.</p></div>';
  var persis=t.filter(function(x){return x.jenis==="sama"}),nSal=persis.reduce(function(s,x){return s+x.g.length-1},0);
  o+='<p class="k" style="margin:0 0 8px">Ditemukan <b>'+t.length+'</b> kelompok. Aplikasi hanya menunjukkan; Anda yang memutuskan. Transaksi berulang dan catatan tambang lama tidak ikut dicek.</p>';
@@ -6044,6 +6042,30 @@ document.addEventListener("click",function(ev){
  S.tx=S.tx.filter(function(r){return r.id!==id});save();draw();
  var m=document.getElementById("ckMsg");if(m)m.textContent="Catatan dihapus. Saldo kas ikut diperbarui.";
 });
+})();
+</script>
+
+<script type="text/jc-app">
+/* Cadangan & sinkron dikumpulkan di Pengaturan. Profile hanya menampilkan satu baris status. Hanya tampilan. */
+(function(){
+"use strict";
+function ins(html,k){var r=html.replace(/(<div class="top">[\s\S]*?<\/a><\/div>)/,function(m){return m+k});return r===html?k+html:r}
+var a0=V.alat;
+V.alat=function(h){
+ var k='';
+ try{k=(window.jcKartuSehat?jcKartuSehat():'')+(window.jcKartuCadangan?jcKartuCadangan():'')+(window.jcKartuServer?jcKartuServer():'')}catch(er){}
+ if(!k)return a0(h);
+ return ins(a0(h),'<div id="grpCadangan" style="margin-bottom:16px"><h3 style="margin:0 0 8px">☁️ Cadangan &amp; sinkron</h3>'+k+'</div>');
+};
+function statusBaris(){
+ var d=null;try{d=window.jcDataSehat&&jcDataSehat()}catch(er){}
+ var cad=!d||d.usia==null?'<b class="neg">belum pernah</b>':(d.usia<=0?'<b class="pos">hari ini</b>':'<b class="'+(d.usia<=d.batas?'pos':'neg')+'">'+d.usia+' hari lalu</b>');
+ var sy=!d||!d.sync?'belum diatur':(d.dirty?'menunggu kirim':'<b class="pos">aktif</b>');
+ var en=d&&d.enc?'<b class="pos">aktif</b>':'mati';
+ return '<div class="card" id="statusCadangan" style="margin-top:16px;display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap"><div class="k" style="min-width:0;flex:1 1 200px;margin:0">☁️ Cadangan terakhir: '+cad+' · Sinkron: '+sy+' · Enkripsi: '+en+'</div><a class="btn line sm" href="#alat" style="text-decoration:none">Atur di Pengaturan</a></div>';
+}
+var p0=V.profile;
+V.profile=function(h){var r=p0(h);return /<\/div>\s*$/.test(r)?r.replace(/<\/div>\s*$/,statusBaris()+"</div>"):r+statusBaris()};
 })();
 </script>
 
