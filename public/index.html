@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>J^C Finansial – Catatan Keuangan Pribadi</title>
-<link rel="manifest" href="manifest.webmanifest"><meta name="theme-color" content="#0A0A0A"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="J^C Finansial"><link rel="apple-touch-icon" href="icons/icon-192-v2.png"><link rel="icon" type="image/png" href="icons/icon-192-v2.png"><link href="https://fonts.googleapis.com/css2?family=Sora:wght@500;700;800&family=DM+Sans:wght@400;500;700&display=swap" rel="stylesheet">
+<link rel="manifest" href="manifest.webmanifest"><meta name="theme-color" content="#0A0A0A"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="J^C Finansial"><link rel="apple-touch-icon" href="icons/icon-192-v3.png"><link rel="icon" type="image/png" href="icons/icon-192-v3.png"><link href="https://fonts.googleapis.com/css2?family=Sora:wght@500;700;800&family=DM+Sans:wght@400;500;700&display=swap" rel="stylesheet">
 <style>
 :root{--bg:#FFFFFF;--card:#FFFFFF;--alt:#FAF7EC;--ink:#111111;--muted:#6B6554;--em:#9C7208;--gold:#D4A017;--gold2:#F2CE5B;--red:#C73A1E;--pos:#12804F;--line:#E9E2CC;--side:#0A0A0A;
 box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
@@ -145,7 +145,7 @@ dialog::backdrop{background:rgba(10,10,10,.65)}
 @keyframes jcSplOut{to{opacity:0;visibility:hidden;pointer-events:none}}
 @media print{#jcSplash{display:none!important}}
 </style>
-<div id="jcSplash" aria-hidden="true"><img src="icons/icon-512-v2.png" alt=""><div class="bar"><i></i></div><small>MEMBUKA J^C FINANCIAL SYSTEM</small><em class="grp"><i>by.</i> J^C Group</em></div>
+<div id="jcSplash" aria-hidden="true"><img src="icons/icon-512-v3.png" alt=""><div class="bar"><i></i></div><small>MEMBUKA J^C FINANCIAL SYSTEM</small><em class="grp"><i>by.</i> J^C Group</em></div>
 <script>try{if(sessionStorage.getItem("jc_splash")){var _s=document.getElementById("jcSplash");if(_s)_s.remove()}else{sessionStorage.setItem("jc_splash","1");setTimeout(function(){var e=document.getElementById("jcSplash");if(e)e.remove()},3200)}}catch(e){}</script>
 <div class="app">
  <aside>
@@ -3449,7 +3449,7 @@ function kabarkan(){
   alarmSemua().forEach(function(a){if((a.j==="emas"&&srcEm(a)==="manual")||!kena(a)||nt[a.id]===tgl(0))return;nt[a.id]=tgl(0);ch=true;
    var tx=(a.plan?a.plan+" tercapai: ":"")+(a.j==="emas"?NAMA_PD[srcEm(a)]:a.j)+(a.arah==="atas"?" naik ke ":" turun ke ")+rpd(harga(a))+" ("+(a.plan?"target ":"batas ")+rpd(a.h)+")";
    if(typeof Notification!=="undefined"&&Notification.permission==="granted"){
-    if(navigator.serviceWorker&&navigator.serviceWorker.ready){navigator.serviceWorker.ready.then(function(r){r.showNotification("🔔 Alarm harga J^C",{body:tx,icon:"icons/icon-192-v2.png",tag:"jcalarm"+a.id})}).catch(function(){try{new Notification("🔔 Alarm harga J^C",{body:tx})}catch(x){}})}
+    if(navigator.serviceWorker&&navigator.serviceWorker.ready){navigator.serviceWorker.ready.then(function(r){r.showNotification("🔔 Alarm harga J^C",{body:tx,icon:"icons/icon-192-v3.png",tag:"jcalarm"+a.id})}).catch(function(){try{new Notification("🔔 Alarm harga J^C",{body:tx})}catch(x){}})}
     else{try{new Notification("🔔 Alarm harga J^C",{body:tx})}catch(x){}}
    }});
   if(ch)localStorage.setItem("jc_live_n",JSON.stringify(nt));
