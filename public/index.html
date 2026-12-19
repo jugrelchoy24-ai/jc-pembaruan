@@ -5203,7 +5203,14 @@ function barisProspek(x){
 }
 function formJual(){
  var x=S.kripto.filter(function(y){return y.id===ui.jual})[0];if(!x)return'';
- return '<form class="form" data-jualf="'+h(x.id)+'" style="display:flex;flex-wrap:wrap;gap:8px;align-items:end;margin:10px 0;padding:12px;border:1px dashed var(--em,#d4a017);border-radius:12px"><b style="flex-basis:100%">Jual '+h(sym(x))+' ('+h(String(x.qty))+')</b><label>Harga jual per koin (Rp)<input name="hj" type="number" min="0" step="any" inputmode="decimal" required value="'+h(String(+x.kini||""))+'"></label><label>Tanggal jual<input name="tg" type="date" required value="'+tgl(0)+'"></label><label style="flex-basis:100%;display:flex;gap:8px;align-items:center;flex-direction:row"><input type="checkbox" name="kas" checked style="width:auto"> Tambah saldo kas &amp; catat di Transaksi Harian (Crypto, pemasukan)</label><button class="btn sm" type="submit">Simpan penjualan</button><button class="btn line sm" type="button" data-kjbatal="1">Batal</button></form>';
+ var kf=ui.jualK&&ui.jualK.id===x.id?ui.jualK:null;
+ if(kf&&!kf.edit){
+  var nm=Math.round((+x.qty||0)*kf.hj),ii=info(Object.assign({},x,{jual:kf.hj})),wr="";
+  if(+x.kini>0&&(kf.hj>x.kini*3||kf.hj<x.kini/3))wr='<p style="flex-basis:100%;margin:0;color:#b3261e"><b>Perhatian:</b> harga jual '+rpf(kf.hj)+' jauh berbeda dari harga kini '+rpf(+x.kini)+'. Pastikan yang diisi adalah harga PER KOIN, bukan total uang.</p>';
+  return '<div class="card" data-jualkonf="1" style="margin:10px 0;padding:14px;border:2px solid var(--em,#d4a017);border-radius:12px"><b>Periksa dulu sebelum menyimpan</b><p style="margin:8px 0">Jual <b>'+h(sym(x))+'</b> '+h(String(x.qty))+' × '+rpf(kf.hj)+' = <b>'+rpf(nm)+'</b><br>Tanggal jual: '+h(kf.tg)+'<br>Hasil: <b>'+(ii.pl>=0?'untung ':'rugi ')+rpf(Math.abs(ii.pl))+'</b></p><p style="margin:8px 0">'+(kf.kas?'Saldo kas <b>naik '+rpf(nm)+'</b> dan dicatat di Transaksi Harian sebagai pemasukan Crypto.':'Saldo kas dan Transaksi Harian <b>tidak berubah</b> (kotak kas tidak dicentang).')+'</p>'+wr+'<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px"><button class="btn sm" type="button" data-kjok="1">Ya, simpan penjualan</button><button class="btn line sm" type="button" data-kjubah="1">Ubah angka</button><button class="btn line sm" type="button" data-kjbatal="1">Batal</button></div></div>';
+ }
+ var vh=kf?kf.hj:(+x.kini||""),vt=kf?kf.tg:tgl(0),vk=kf?kf.kas:true;
+ return '<form class="form" data-jualf="'+h(x.id)+'" style="display:flex;flex-wrap:wrap;gap:8px;align-items:end;margin:10px 0;padding:12px;border:1px dashed var(--em,#d4a017);border-radius:12px"><b style="flex-basis:100%">Jual '+h(sym(x))+' ('+h(String(x.qty))+')</b><label>Harga jual per koin (Rp)<input name="hj" type="number" min="0" step="any" inputmode="decimal" required value="'+h(String(vh))+'"></label><label>Tanggal jual<input name="tg" type="date" required value="'+h(String(vt))+'"></label><label style="flex-basis:100%;display:flex;gap:8px;align-items:center;flex-direction:row"><input type="checkbox" name="kas"'+(vk?' checked':'')+' style="width:auto"> Tambah saldo kas &amp; catat di Transaksi Harian (Crypto, pemasukan)</label><button class="btn sm" type="submit">Lanjut: periksa penjualan</button><button class="btn line sm" type="button" data-kjbatal="1">Batal</button></form>';
 }
 function kartuProspek(){
  var l=S.kripto;
@@ -5280,19 +5287,32 @@ document.addEventListener("submit",function(ev){
  }
  var x=S.kripto.filter(function(y){return y.id===f.dataset.jualf})[0],hj=+d.hj;
  if(!x||!(hj>0)||!/^\d{4}-\d{2}-\d{2}$/.test(d.tg||"")){ui.pesan="Harga jual dan tanggal harus diisi dengan benar.";draw();return}
- x.jual=Math.round(hj*1e6)/1e6;x.tglJual=d.tg;
- var nom=Math.round((+x.qty||0)*x.jual);
- if(d.kas==="on"&&nom>0)S.tx.push({id:uid(),tgl:d.tg,tipe:"in",kat:"Crypto",nom:nom,cat:"Jual "+sym(x)+" "+(+x.qty||0)});
- ui.jual=null;var i=info(x);ui.pesan="Selesai: "+sym(x)+" terjual, "+(i.pl>=0?"untung ":"rugi ")+rpf(Math.abs(i.pl))+".";
- save();draw();
+ ui.jualK={id:x.id,hj:hj,tg:d.tg,kas:d.kas==="on"};ui.pesan="";draw();
 },true);
+function simpanJual(){
+ var k=ui.jualK,x=k&&S.kripto.filter(function(y){return y.id===k.id})[0];
+ if(!x||!(k.hj>0)){ui.jualK=null;draw();return}
+ if(x.jual>0){ui.jual=null;ui.jualK=null;draw();return}
+ x.jual=Math.round(k.hj*1e6)/1e6;x.tglJual=k.tg;
+ var nom=Math.round((+x.qty||0)*x.jual),tid="";
+ if(k.kas&&nom>0){tid=uid();S.tx.push({id:tid,tgl:k.tg,tipe:"in",kat:"Crypto",nom:nom,cat:"Jual "+sym(x)+" "+(+x.qty||0)});x.jualTx=tid}
+ ui.jual=null;ui.jualK=null;var i=info(x);ui.pesan="Selesai: "+sym(x)+" terjual, "+(i.pl>=0?"untung ":"rugi ")+rpf(Math.abs(i.pl))+"."+(tid?" Saldo kas naik "+rpf(nom)+" dan pemasukan dicatat di Transaksi Harian.":"");
+ save();draw();
+}
+function cariTxJual(x){
+ if(x.jualTx){var a=S.tx.filter(function(t){return t.id===x.jualTx})[0];if(a)return a}
+ var m=S.tx.filter(function(t){return t.tipe==="in"&&t.kat==="Crypto"&&t.tgl===x.tglJual&&t.cat==="Jual "+sym(x)+" "+(+x.qty||0)&&t.nom===Math.round((+x.qty||0)*x.jual)});
+ return m.length===1?m[0]:null;
+}
 document.addEventListener("click",function(ev){
  var pcb=ev.target.closest&&ev.target.closest("[data-pcv]");
  if(pcb){var ff=pcb.closest("[data-ee]"),pi=ff&&ff.querySelector("[name=pct]");if(pi){pi.value=pcb.dataset.pcv;var xe=ff.querySelector("[data-eex]");if(xe)xe.dataset.man="0";isiExit(ff)}return}
- var b=ev.target.closest&&ev.target.closest("[data-kjual],[data-kjb],[data-kjbatal],[data-eedel]");if(!b)return;
- if(b.dataset.kjual){ui.jual=b.dataset.kjual;ui.pesan="";draw();return}
- if(b.dataset.kjbatal){ui.jual=null;draw();return}
- if(b.dataset.kjb){var x=S.kripto.filter(function(y){return y.id===b.dataset.kjb})[0];if(x){delete x.jual;delete x.tglJual;ui.pesan="Status dikembalikan ke Berproses. Transaksi pemasukan Crypto yang dulu dicatat tidak dihapus otomatis; hapus manual di Transaksi Harian bila perlu.";save();draw()}return}
+ var b=ev.target.closest&&ev.target.closest("[data-kjual],[data-kjb],[data-kjbatal],[data-eedel],[data-kjok],[data-kjubah]");if(!b)return;
+ if(b.dataset.kjual){ui.jual=b.dataset.kjual;ui.jualK=null;ui.pesan="";draw();return}
+ if(b.dataset.kjbatal){ui.jual=null;ui.jualK=null;draw();return}
+ if(b.dataset.kjok){simpanJual();return}
+ if(b.dataset.kjubah){if(ui.jualK)ui.jualK.edit=true;draw();return}
+ if(b.dataset.kjb){var x=S.kripto.filter(function(y){return y.id===b.dataset.kjb})[0];if(x){var tx=cariTxJual(x),pt="";if(tx){var ok=true;try{ok=confirm("Kembalikan "+sym(x)+" ke Berproses?\n\nCatatan pemasukan Crypto "+rpf(tx.nom)+" ("+tx.tgl+") akan dihapus dan saldo kas turun "+rpf(tx.nom)+" lagi.")}catch(er){}if(!ok)return;S.tx=S.tx.filter(function(t){return t.id!==tx.id});pt=" Catatan pemasukan "+rpf(tx.nom)+" ikut dihapus, saldo kas kembali."}else{try{if(!confirm("Kembalikan "+sym(x)+" ke Berproses?\n\nCatatan pemasukan penjualan ini tidak ditemukan otomatis. Bila dulu dicatat, hapus manual di Transaksi Harian."))return}catch(er){}pt=" Catatan pemasukan lama tidak ditemukan otomatis; bila ada, hapus manual di Transaksi Harian."}delete x.jual;delete x.tglJual;delete x.jualTx;ui.pesan="Status dikembalikan ke Berproses."+pt;save();draw()}return}
  if(b.dataset.eedel){var e=E();e.rencana=(e.rencana||[]).filter(function(r){return r.id!==b.dataset.eedel});save();draw()}
 });
 })();
