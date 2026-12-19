@@ -1660,6 +1660,7 @@ document.head.appendChild(st);
 var TOG=[
  {id:"cekGanda",k:"cek",l:"🔎 Cek data ganda",n:function(c){return c.querySelectorAll(".row").length}},
  {id:"cekTrxGanda",k:"t_ctg",l:"🔎 Cek data ganda",n:function(c){return c.querySelectorAll(".row").length}},
+ {id:"cekKeluar",k:"t_ck",l:"🔍 Periksa pengeluaran",n:function(){return window.jcYatimCrypto?window.jcYatimCrypto():0}},
  {id:"peringatanAng",k:"t_ang",l:"🔔 Peringatan anggaran",n:function(c){return c.querySelectorAll(".row").length}},
  {id:"peringatanTm",k:"t_tm",l:"🔔 Notifikasi tambang",n:function(c){var h=c.querySelector("summary,h3");return /^(✅|ℹ️)/.test((h&&h.textContent||"").trim())?0:c.querySelectorAll(".row").length}},
  {id:"ulangKartu",k:"t_ul",l:"🔁 Transaksi berulang",n:function(){return window.jcUlangTunda?window.jcUlangTunda():0}},
@@ -5913,15 +5914,19 @@ function prosesKr(o){
  if(!o.koin)w.push("nama koin");if(!(o.qty>0))w.push("jumlah koin");if(!(o.total>0))w.push("uang yang keluar");
  var beli=o.qty>0&&o.total>0?o.total/o.qty:(o.harga||0);
  var dp=beli>=1000?0:beli>=1?5:8;
- var kini=hargaLive(o.koin)||o.harga||beli;
+ var hl=hargaLive(o.koin),ref=o.harga||beli,hlBeda=hl>0&&ref>0&&Math.abs(hl-ref)/ref>0.2;
+ var kini=hlBeda?ref:(hl||ref);
  K.isi={koin:o.koin,qty:o.qty>0?String(o.qty):"",total:o.total>0?String(Math.round(o.total)):"",beli:beli>0?nf(beli,dp):"",kini:kini>0?nf(kini,kini>=1000?0:6):"",tglb:o.tgl||td(),oid:o.oid};
  var dup=o.oid&&S.tx.some(function(x){return String(x.cat||"").indexOf(o.oid)>=0});
+ var samaPos=!dup&&o.koin&&o.qty>0&&S.kripto.some(function(k){return String(k.koin||"").toUpperCase()===o.koin&&Math.abs((+k.qty||0)-o.qty)<=Math.max(1e-10,o.qty*1e-6)});
  var beda=o.harga&&beli&&Math.abs(beli-o.harga)/o.harga>0.05;
  K.msg=(w.length?'<b class="neg">Belum terbaca: '+w.join(", ")+'.</b> Isi sendiri yang kosong.<br>':'<b>Terbaca dari foto:</b><br>')+
   (o.koin?'Koin <b>'+hh(o.koin)+'</b>':'')+(o.qty>0?' · jumlah <b>'+o.qty.toLocaleString("id-ID",{maximumFractionDigits:10})+'</b>':'')+(o.total>0?' · uang keluar <b>'+rpf(o.total)+'</b>':'')+(o.biaya?' (termasuk biaya '+rpf(o.biaya)+')':'')+(o.tgl?' · tanggal <b>'+hh(o.tgl)+'</b>':'')+
   (beli>0?'<br>Harga beli dihitung: uang keluar ÷ jumlah = <b>Rp'+beli.toLocaleString("id-ID",{maximumFractionDigits:dp})+'</b> per koin.':'')+
   (beda?'<br><b class="neg">Perhatian:</b> harga ini berbeda jauh dari harga rata-rata di bukti ('+rpf(o.harga)+'). Periksa jumlah koinnya.':'')+
   (dup?'<br><b class="neg">Order '+hh(o.oid)+' sepertinya sudah pernah dicatat.</b> Jangan simpan dua kali.':'')+
+  (samaPos?'<br><b class="neg">Posisi '+hh(o.koin)+' dengan jumlah '+o.qty.toLocaleString("id-ID",{maximumFractionDigits:10})+' sudah ada di daftar.</b> Sepertinya order ini sudah dicatat. Jangan simpan dua kali; tekan Kosongkan isian bila benar.':'')+
+  (hlBeda?'<br><b class="neg">Harga otomatis '+hh(o.koin)+' ('+rpf(hl)+') jauh berbeda dari harga di bukti ('+rpf(ref)+').</b> Harga kini diisi dari bukti; sesuaikan bila perlu.':'')+
   '<br>Kotak berbingkai emas = hasil bacaan. Periksa, lalu tekan <b>Tambah posisi</b>.';
 }
 
@@ -5974,6 +5979,71 @@ window.addEventListener("submit",function(ev){
  var n0=S.tx.length,k0=S.kripto.length;
  setTimeout(function(){var jadi=kind==="kr"?S.kripto.length>k0:S.tx.length>n0;if(jadi){s.isi=null;s.msg="✅ Tersimpan.";draw()}},0);
 },true);
+})();
+</script>
+
+<script type="text/jc-app">
+/* Periksa pengeluaran: rincian dari mana total pengeluaran berasal + catatan crypto yang mungkin tertinggal setelah posisinya dihapus.
+   Hanya membaca. Satu-satunya perubahan: tombol "Hapus catatan ini" yang Anda tekan sendiri (dengan konfirmasi). */
+(function(){
+"use strict";
+function hh(t){return String(t==null?"":t).replace(/[&<>"']/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]})}
+function rpf(n){return (n<0?"-":"")+"Rp"+Math.abs(Math.round(n)).toLocaleString("id-ID")}
+var ui={bln:""};
+function blnIni(){return tgl(0).slice(0,7)}
+function namaBln(m){try{return new Date(m+"-15").toLocaleDateString("id-ID",{month:"long",year:"numeric"})}catch(e){return m}}
+var ASET={"Investasi Emas":1,"Emas":1,"Crypto":1,"Tabungan":1,"Piutang":1,"Aset":1};
+function grup(x){
+ if(x.usaha==="emas")return "aset";
+ if(x.usaha==="tambang")return x.tj==="aset"?"aset":"usaha";
+ if(ASET[x.kat])return "aset";
+ if(/usaha/i.test(x.kat||""))return "usaha";
+ return "hidup";
+}
+function lab(x){var t=(window.labelTx?labelTx(x):x.kat)||"Lainnya";return String(t).split(" · ").slice(0,2).join(" · ")}
+function keluar(b){return S.tx.filter(function(x){return x.tipe==="out"&&(b==="semua"||String(x.tgl).slice(0,7)===b)})}
+/* catatan crypto yang posisinya sudah tidak ada */
+function yatim(){
+ var r=[];
+ S.tx.forEach(function(x){
+  if(x.kat!=="Crypto")return;var m=/^(Beli|Jual)\s+(\S+)\s+([\d.eE+-]+)/.exec(String(x.cat||""));if(!m)return;
+  var kn=m[2].toUpperCase(),q=+m[3];if(!(q>0))return;
+  var ada=S.kripto.some(function(k){return String(k.koin||"").toUpperCase()===kn&&Math.abs((+k.qty||0)-q)<=Math.max(1e-10,q*1e-6)&&(m[1]==="Beli"||+k.jual>0)});
+  if(!ada)r.push({x:x,why:m[1]==="Beli"?"posisi "+kn+" "+q+" tidak ada lagi di Trading Crypto":"tidak ada posisi "+kn+" "+q+" yang ditandai terjual"});
+ });
+ return r;
+}
+window.jcYatimCrypto=function(){return yatim().length};
+function kartu(){
+ var ms={};S.tx.forEach(function(x){if(x.tipe==="out")ms[String(x.tgl).slice(0,7)]=1});
+ var bl=Object.keys(ms).sort().reverse();if(!ui.bln)ui.bln=ms[blnIni()]?blnIni():"semua";
+ var t=keluar(ui.bln),tot=t.reduce(function(s,x){return s+(+x.nom||0)},0),G={hidup:{n:"Biaya hidup & rumah tangga",t:0,k:{}},usaha:{n:"Biaya usaha (tambang & usaha lain)",t:0,k:{}},aset:{n:"Dipindah ke aset (emas, crypto, tabungan, piutang, aset)",t:0,k:{}}};
+ t.forEach(function(x){var g=G[grup(x)],l=lab(x),v=+x.nom||0;g.t+=v;g.k[l]=g.k[l]||{t:0,n:0};g.k[l].t+=v;g.k[l].n++});
+ var sel='<label style="display:block;margin-bottom:10px">Periode<select data-ck-bln><option value="semua"'+(ui.bln==="semua"?" selected":"")+'>Semua bulan</option>'+bl.map(function(m){return '<option value="'+m+'"'+(ui.bln===m?" selected":"")+'>'+hh(namaBln(m))+'</option>'}).join("")+'</select></label>';
+ var o='<p style="margin:0 0 10px">Total pengeluaran '+(ui.bln==="semua"?"semua bulan":hh(namaBln(ui.bln)))+': <b class="neg">'+rpf(tot)+'</b> dari '+t.length+' catatan.</p>';
+ if(G.aset.t>0)o+='<p class="k" style="margin:0 0 10px">'+rpf(G.aset.t)+' di antaranya <b>bukan uang hilang</b>: uangnya berpindah menjadi emas, crypto, tabungan, piutang, atau aset. Nilainya tetap terhitung di Kekayaan bersih.</p>';
+ ["hidup","usaha","aset"].forEach(function(id){var g=G[id];if(!g.t)return;
+  var ks=Object.keys(g.k).sort(function(a,b){return g.k[b].t-g.k[a].t});
+  o+='<div style="margin:10px 0 4px;display:flex;justify-content:space-between;gap:8px"><b>'+g.n+'</b><b>'+rpf(g.t)+'</b></div><div class="scroll"><table class="tbl"><tr><th>Kategori</th><th class="r">Catatan</th><th class="r">Jumlah</th><th class="r">Porsi</th></tr>'+ks.map(function(k){var v=g.k[k];return '<tr><td>'+hh(k)+'</td><td class="r">'+v.n+'</td><td class="r">'+rpf(v.t)+'</td><td class="r">'+(tot?Math.round(v.t/tot*1000)/10:0).toString().replace(".",",")+'%</td></tr>'}).join("")+'</table></div>';
+ });
+ var top=t.slice().sort(function(a,b){return (+b.nom||0)-(+a.nom||0)}).slice(0,5);
+ if(top.length)o+='<div style="margin:12px 0 4px"><b>5 pengeluaran terbesar</b></div><div class="scroll"><table class="tbl"><tr><th>Tanggal</th><th>Kategori</th><th>Catatan</th><th class="r">Nominal</th></tr>'+top.map(function(x){return '<tr><td>'+hh(x.tgl)+'</td><td>'+hh(lab(x))+'</td><td>'+hh(x.cat||"")+'</td><td class="r neg">'+rpf(+x.nom||0)+'</td></tr>'}).join("")+'</table></div>';
+ var y=yatim();
+ o+='<div style="margin:14px 0 4px"><b>Catatan yang mungkin tertinggal</b></div>';
+ o+=y.length?'<p class="k" style="margin:0 0 6px">Catatan crypto ini tidak punya pasangan lagi di Trading Crypto. Biasanya karena posisinya dihapus tapi catatan uangnya tidak. Periksa dulu; hapus hanya bila memang tidak terjadi.</p>'+y.map(function(r){return '<div class="row" style="display:flex;gap:8px;align-items:center;justify-content:space-between;flex-wrap:wrap;padding:8px 0;border-top:1px solid var(--line)"><div style="min-width:0;flex:1 1 180px">'+hh(r.x.tgl)+' · '+hh(r.x.cat||"")+' · <b class="'+(r.x.tipe==="in"?"pos":"neg")+'">'+rpf(+r.x.nom||0)+'</b><div class="k">'+hh(r.why)+'</div></div><button type="button" class="btn line sm" data-ck-del="'+hh(r.x.id)+'">Hapus catatan ini</button></div>'}).join("")
+  :'<p class="k" style="margin:0">✅ Tidak ada. Semua catatan crypto masih punya posisinya. Catatan Usaha Tambang, Investasi Emas, Tabungan, Piutang, dan Aset adalah satu catatan yang sama dengan Transaksi Harian, jadi bila dihapus di halamannya, di sini ikut terhapus.</p>';
+ return '<div class="card noprint" id="cekKeluar" style="margin-top:16px;margin-bottom:16px;min-width:0"><h3>🔍 Periksa pengeluaran</h3>'+sel+o+'<p id="ckMsg" class="k" role="status" style="margin:8px 0 0"></p></div>';
+}
+var tv=V.transaksi;
+V.transaksi=function(x){var out=tv(x);try{var k=kartu(),r=out.replace(/(<div class="top">[\s\S]*?<\/a><\/div>)/,function(m){return m+k});return r===out?out+k:r}catch(er){return out}};
+document.addEventListener("change",function(ev){var t=ev.target;if(t&&t.matches&&t.matches("[data-ck-bln]")){ui.bln=t.value==="semua"||/^\d{4}-\d{2}$/.test(t.value)?t.value:"semua";draw()}});
+document.addEventListener("click",function(ev){
+ var b=ev.target.closest&&ev.target.closest("[data-ck-del]");if(!b)return;
+ var id=b.dataset.ckDel,x=S.tx.filter(function(r){return r.id===id})[0];if(!x)return;
+ if(!confirm("Hapus catatan "+x.tgl+" · "+(x.cat||"")+" · "+rpf(+x.nom||0)+" dari Transaksi Harian?"))return;
+ S.tx=S.tx.filter(function(r){return r.id!==id});save();draw();
+ var m=document.getElementById("ckMsg");if(m)m.textContent="Catatan dihapus. Saldo kas ikut diperbarui.";
+});
 })();
 </script>
 
