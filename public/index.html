@@ -511,7 +511,15 @@ V.anggaran=function(h){
  (function(){var n=new Date(),sisaH=new Date(n.getFullYear(),n.getMonth()+1,0).getDate()-n.getDate()+1,js=tot-pk;return '<p class="k" id="jatahHarian" style="margin:-4px 0 16px">'+(js>0?'Jatah aman per hari sampai akhir bulan: <b>'+rp(Math.floor(js/sisaH))+'</b> ('+sisaH+' hari lagi, di luar Investasi emas).':'Anggaran bulan ini sudah habis'+(js<0?' dan melebihi '+rp(-js):'')+'. Tahan pengeluaran sampai bulan depan.')+'</p>'})()+
  '<div class="grid" style="margin-bottom:16px" id="kotakEmas">'+stat("Investasi emas · terpakai",rp(eu),"neg")+stat("Investasi emas · batas",rp(eb))+stat("Investasi emas · sisa",rp(eb-eu),eb-eu>=0?"pos":"neg")+'</div>'+(h.emasHppJual>0?'<p class="k" id="catEmas" style="margin:-8px 0 16px">Terpakai = pembelian bulan ini '+rp(h.emasBrutoBln)+' dikurangi modal emas yang sudah dijual '+rp(h.emasHppJual)+'.</p>':'')+
  '<div class="card">'+KAT.map(function(k){var b=S.ang[k]||0,u=h.kat[k],p=b?u/b*100:(u?100:0);return '<div class="row"><div class="l"><b>'+k+'</b><span>'+rp(u)+' dari <input type="number" min="0" value="'+b+'" data-ang="'+k+'" aria-label="Batas '+k+'" style="width:130px;padding:4px 8px;display:inline-block"></span></div><div class="bar"><i class="'+(p>100?"o":p>80?"w":"")+'" style="width:'+Math.min(p,100)+'%"></i></div>'+(p>100?'<span class="neg k">Melebihi anggaran '+rp(u-b)+'</span>':'')+'</div>'}).join("")+'<a href="#transaksi" style="color:var(--em);font-weight:700">Catat pengeluaran baru</a></div>'};
-function draw(){
+var OVS="position:absolute;top:0;left:0;width:100%;height:100%;opacity:0;cursor:pointer;padding:0;border:0;margin:0";
+function lab2(c,t,i){return '<label class="btn '+c+' pilihfile" style="position:relative;overflow:hidden;cursor:pointer;display:inline-block">'+t+i+'</label>'}
+window.__pf=0;
+document.addEventListener("click",function(e){var t=e.target;if(t&&t.type==="file"){window.__pf=Date.now();setTimeout(function(){if(window.__pfD&&Date.now()-window.__pf>=59000){window.__pfD=0;try{draw()}catch(x){}}},60000)}},true);
+document.addEventListener("change",function(e){if(e.target&&e.target.type==="file"){window.__pf=0;window.__pfD=0}},true);
+document.addEventListener("click",function(e){if(window.__pf&&!(e.target&&e.target.type==="file")){window.__pf=0;if(window.__pfD){window.__pfD=0;setTimeout(function(){try{draw()}catch(x){}},0)}}},true);
+window.addEventListener("focus",function(){if(window.__pf)setTimeout(function(){if(window.__pf&&Date.now()-window.__pf>2500){window.__pf=0;if(window.__pfD){window.__pfD=0;try{draw()}catch(x){}}}},3500)});
+function draw(){if(window.__pf&&Date.now()-window.__pf<60000){window.__pfD=1;return}
+
  var id=(location.hash||"#menu").slice(1);if(!V[id])id="menu";
  var lk=MENU.map(function(m){return '<a href="#'+m[0]+'"'+(m[0]===id?' class="on" aria-current="page"':"")+'><span aria-hidden="true">'+m[1]+'</span>'+m[2]+'</a>'}).join("");
  $("#nav").innerHTML=lk;
@@ -3725,7 +3733,7 @@ function kartuNota(){
  return "";
  var f=S.foto||{},ids=Object.keys(f).filter(function(id){return S.tx.some(function(x){return x.id===id})}),
  opt=S.tx.slice().sort(function(a,b){return b.tgl.localeCompare(a.tgl)}).slice(0,40).map(function(x){return '<option value="'+esc(x.id)+'">'+esc(x.tgl+" · "+(x.cat||x.kat).slice(0,28)+" · "+rp(x.nom))+'</option>'}).join("");
- return '<div class="card" id="fotoNotaKartu" style="margin-bottom:16px"><h3>🧾 Foto nota / bukti</h3><p class="k" style="margin:0 0 8px">Lampirkan foto nota ke transaksi. Foto dikecilkan otomatis dan ikut tersimpan di akun.</p>'+(opt?'<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:end"><label style="flex:1 1 240px">Transaksi<select id="ntTx">'+opt+'</select></label><button class="btn line sm" type="button" data-nt="kamera">📷 Kamera</button><button class="btn line sm" type="button" data-nt="galeri">🖼️ Galeri</button><input id="ntK" type="file" accept="image/*" capture="environment" hidden><input id="ntG" type="file" accept="image/*" hidden></div>':'<p class="k">Belum ada transaksi.</p>')+
+ return '<div class="card" id="fotoNotaKartu" style="margin-bottom:16px"><h3>🧾 Foto nota / bukti</h3><p class="k" style="margin:0 0 8px">Lampirkan foto nota ke transaksi. Foto dikecilkan otomatis dan ikut tersimpan di akun.</p>'+(opt?'<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:end"><label style="flex:1 1 240px">Transaksi<select id="ntTx">'+opt+'</select></label>'+lab2("line sm","📷 Kamera",'<input id="ntK" type="file" accept="image/*" capture="environment" style="'+OVS+'">')+lab2("line sm","🖼️ Galeri",'<input id="ntG" type="file" accept="image/*" style="'+OVS+'">')+'</div>':'<p class="k">Belum ada transaksi.</p>')+
  (nt.msg?'<p class="k" role="status" style="margin:8px 0 0">'+esc(nt.msg)+'</p>':'')+
  (ids.length?'<div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:10px">'+ids.map(function(id){var x=S.tx.filter(function(y){return y.id===id})[0];return '<figure style="margin:0;width:96px;text-align:center"><img src="'+f[id]+'" alt="Nota '+esc(x.cat||x.kat)+'" data-ntlihat="'+esc(id)+'" style="width:96px;height:96px;object-fit:cover;border-radius:10px;border:1px solid var(--line);cursor:zoom-in"><figcaption class="k" style="font-size:.72rem">'+esc(x.tgl)+'</figcaption><button class="x" aria-label="Hapus foto nota" data-ntdel="'+esc(id)+'">✕</button></figure>'}).join("")+'</div>':'')+'</div>';
 }
@@ -3746,7 +3754,7 @@ var fk={img:"",msg:""};
 function kartuFotoKam(){
  var h='<div id="fkKartu">';
  if(!fk.img){
-  h+='<div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap"><button class="btn sm" type="button" data-fk="kamera">📷 Kamera</button><button class="btn line sm" type="button" data-fk="galeri">🖼️ Galeri</button><span class="k" style="font-size:.74rem;flex:1 1 140px">Tanpa AI. Anda isi sendiri nominalnya, foto jadi lampiran.</span></div><input id="fkK" type="file" accept="image/*" capture="environment" hidden><input id="fkG" type="file" accept="image/*" hidden>';
+  h+='<div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap">'+lab2("sm","📷 Kamera",'<input id="fkK" type="file" accept="image/*" capture="environment" style="'+OVS+'">')+lab2("line sm","🖼️ Galeri",'<input id="fkG" type="file" accept="image/*" style="'+OVS+'">')+'<span class="k" style="font-size:.74rem;flex:1 1 140px">Tanpa AI. Anda isi sendiri nominalnya, foto jadi lampiran.</span></div>';
  }else{
   h+='<div style="display:flex;gap:10px;align-items:flex-start;flex-wrap:wrap"><img src="'+fk.img+'" alt="Foto yang akan dilampirkan" style="width:76px;height:76px;object-fit:cover;border-radius:10px;border:1px solid var(--line);flex:0 0 auto"><form id="fkOk" class="form" style="flex:1 1 220px;display:flex;gap:6px;flex-wrap:wrap;align-items:end;min-width:0"><label style="flex:1 1 120px">Tanggal<input name="tgl" type="date" value="'+tgl(0)+'" required></label><label style="flex:1 1 150px">Jenis<select name="tipe"><option value="out">Pengeluaran</option><option value="in">Pemasukan</option></select></label><label style="flex:1 1 120px">Kategori<select name="kat">'+katOpt("Lainnya")+'</select></label><label style="flex:1 1 110px">Nominal (Rp)<input name="nom" type="number" min="1" required inputmode="numeric"></label><label style="flex:1 1 100%">Catatan<input name="cat" maxlength="120" placeholder="Opsional"></label><button class="btn sm" type="submit">Simpan</button><button class="btn line sm" type="button" data-fk="ulang">Foto ulang</button><button class="btn line sm" type="button" data-fk="batal">Batal</button></form></div>';
  }
@@ -4597,9 +4605,9 @@ function kartuInspeksi(){
    '<label>Temuan / catatan<textarea name="temuan" maxlength="200" rows="2" placeholder="Contoh: penyangga lubang kiri retak"></textarea></label>'+
    '<label>Tindakan perbaikan<textarea name="tindak" maxlength="200" rows="2"></textarea></label>'+
    '<label>Penanggung jawab<input name="pj" maxlength="40"></label>'+
-   '<div><div class="bgrp"><button class="btn line sm" type="button" data-ins="kam">📷 Foto</button><button class="btn line sm" type="button" data-ins="gal">🖼️ Galeri</button>'+(ins.foto?'<button class="btn line sm" type="button" data-ins="fotodel">Hapus foto</button>':'')+'</div>'+
+   '<div><div class="bgrp">'+lab2("line sm","📷 Foto",'<input id="insK" type="file" accept="image/*" capture="environment" style="'+OVS+'">')+lab2("line sm","🖼️ Galeri",'<input id="insG" type="file" accept="image/*" style="'+OVS+'">')+''+(ins.foto?'<button class="btn line sm" type="button" data-ins="fotodel">Hapus foto</button>':'')+'</div>'+
    (ins.foto?'<img src="'+ins.foto+'" alt="Foto inspeksi" style="margin-top:8px;max-width:160px;border-radius:8px;display:block">':'')+
-   '<input id="insK" type="file" accept="image/*" capture="environment" style="display:none"><input id="insG" type="file" accept="image/*" style="display:none"></div>'+
+   '</div>'+
    '<div class="bgrp"><button class="btn sm" type="submit">Simpan inspeksi</button></div></form>';
  }
  s+=panelIns(opsPx)+'<div id="insList">'+daftarIns()+'</div>';
@@ -5975,10 +5983,9 @@ var K={isi:null,msg:"",st:"",n:0},T={isi:null,msg:"",st:"",n:0};
 function tombol(kind,st){
  var b=st.st==="baca";
  return '<div id="ocr_'+kind+'" style="margin:0 0 12px;padding:10px 12px;border:1px dashed var(--line,#e5dcc0);border-radius:12px">'+
- '<div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center"><button class="btn sm" type="button" data-ocr="'+kind+':kamera"'+(b?" disabled":"")+'>📷 Foto</button><button class="btn line sm" type="button" data-ocr="'+kind+':galeri"'+(b?" disabled":"")+'>🖼️ Galeri</button>'+
+ '<div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center">'+lab2("sm","📷 Foto",'<input id="ocr_'+kind+'K" type="file" accept="image/*" capture="environment" style="'+OVS+'"'+(b?" disabled":"")+'>')+lab2("line sm","🖼️ Galeri",'<input id="ocr_'+kind+'G" type="file" accept="image/*" style="'+OVS+'"'+(b?" disabled":"")+'>')+''+
  (st.isi&&!b?'<button class="btn line sm" type="button" data-ocr="'+kind+':batal">Kosongkan isian</button>':'')+
  '<span class="k" style="font-size:.78rem;flex:1 1 160px">'+(kind==="kr"?"Isi otomatis dari tangkapan layar bukti order (mis. Reals).":"Isi otomatis dari foto nota kasir.")+' Tanpa AI, gratis. Periksa dulu sebelum menyimpan.</span></div>'+
- '<input id="ocr_'+kind+'K" type="file" accept="image/*" capture="environment" hidden><input id="ocr_'+kind+'G" type="file" accept="image/*" hidden>'+
  '<div id="ocr_'+kind+'M" role="status" class="k" style="margin:'+(st.msg?"8px":"0")+' 0 0;line-height:1.55">'+st.msg+'</div></div>';
 }
 /* sisipkan nilai ke dalam formulir (tetap ada walau halaman digambar ulang) */
