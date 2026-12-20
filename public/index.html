@@ -1060,7 +1060,7 @@ draw=function(){
  d1();
  if(!lim||(location.hash||"").slice(1)!=="transaksi")return;
  var v=$("#v"),top=v&&v.querySelector(".top");
- if(top)top.insertAdjacentHTML("afterend",kartu());
+ try{if(top)top.insertAdjacentHTML("afterend",kartu())}catch(e){}
 };
 
 function ubah(e){
@@ -3792,7 +3792,7 @@ document.addEventListener("change",function(ev){
    var tk=/(toko|mart|market|shop|store|apotek|warung|depot|kios|bengkel|cafe|resto|^ud |^cv |^pt )/i.test(o.toko||"")?o.toko:"";fk.isi=ada?{tgl:o.tgl||"",nom:o.total>0?String(Math.round(o.total)):"",cat:tk?("Nota "+tk).slice(0,100):"Nota belanja"}:null;
    fk.msg=ada?("Terbaca dari nota"+(tk?": "+tk:"")+(o.total>0?" · total Rp"+Math.round(o.total).toLocaleString("id-ID"):"")+(o.tgl?" · tanggal "+o.tgl:"")+". Kotak berbingkai emas = hasil bacaan. Periksa, pilih kategori, lalu simpan."+(o.tgl?"":" Tanggal belum terbaca, tanggal diisi hari ini: ganti kalau perlu.")+(o.total>0&&!o.yakin?" Perhatian: tulisan TOTAL tidak ditemukan, yang diambil angka terbesar. Cocokkan dengan nota.":"")):"Foto tersimpan sebagai lampiran, tetapi isi nota belum terbaca otomatis. Isi nominal sendiri.";
   }).catch(function(){fk.isi=null;fk.msg="Foto siap, tetapi isi nota tidak bisa dibaca otomatis"+(navigator.onLine?"":" (pemakaian pertama perlu internet untuk mengunduh pembaca)")+". Isi nominal sendiri."}).then(function(){draw()});
- }).catch(function(e){fk.img="";fk.isi=null;fk.msg="Foto tidak bisa dipakai. Coba foto lain. (v77, tahap: "+tahap+", sebab: "+String((e&&(e.message||e.name))||e).slice(0,60)+")";draw()});
+ }).catch(function(e){fk.img="";fk.isi=null;fk.msg="Foto tidak bisa dipakai. Coba foto lain. (v78, tahap: "+tahap+", sebab: "+String((e&&(e.message||e.name))||e).slice(0,60)+")";draw()});
 });
 document.addEventListener("submit",function(ev){
  var f=ev.target;if(!f||f.id!=="fkOk")return;
