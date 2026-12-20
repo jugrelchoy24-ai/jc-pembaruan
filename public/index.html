@@ -3724,13 +3724,17 @@ document.addEventListener("click",function(ev){
 
 /* ---------- Foto nota ---------- */
 var nt={msg:""};
-function kecil(file){return new Promise(function(ok,gagal){
- var img=new Image(),u=URL.createObjectURL(file);
- img.onload=function(){URL.revokeObjectURL(u);var ukr=[900,720,560,440,340],qs=[.78,.66,.55,.45,.35],d="";
-  for(var a=0;a<ukr.length;a++){var m=ukr[a],k=Math.min(1,m/Math.max(img.width,img.height)),c=document.createElement("canvas");c.width=Math.max(1,Math.round(img.width*k));c.height=Math.max(1,Math.round(img.height*k));var g=c.getContext("2d");g.fillStyle="#fff";g.fillRect(0,0,c.width,c.height);g.drawImage(img,0,0,c.width,c.height);
-   for(var b=0;b<qs.length;b++){d=c.toDataURL("image/jpeg",qs[b]);if(d.length<=110000)return ok(d)}}
-  gagal(new Error("besar"))};
- img.onerror=function(){URL.revokeObjectURL(u);gagal(new Error("baca"))};img.src=u})}
+function kecil(file){
+ function olah(img,w,h){var ukr=[900,720,560,440,340],qs=[.78,.66,.55,.45,.35],d="";
+  for(var a=0;a<ukr.length;a++){var m=ukr[a],k=Math.min(1,m/Math.max(w,h)),c=document.createElement("canvas");c.width=Math.max(1,Math.round(w*k));c.height=Math.max(1,Math.round(h*k));var g=c.getContext("2d");g.fillStyle="#fff";g.fillRect(0,0,c.width,c.height);g.drawImage(img,0,0,c.width,c.height);
+   for(var b=0;b<qs.length;b++){d=c.toDataURL("image/jpeg",qs[b]);if(d.length<=110000)return d}}
+  throw new Error("besar")}
+ function lewatBitmap(){if(!window.createImageBitmap)return Promise.reject(new Error("baca"));
+  return createImageBitmap(file,{resizeWidth:1400,resizeQuality:"medium"}).catch(function(){return createImageBitmap(file)}).then(function(bm){var d=olah(bm,bm.width,bm.height);try{bm.close()}catch(e){}return d})}
+ return new Promise(function(ok,gagal){
+  var img=new Image(),u=URL.createObjectURL(file);
+  img.onload=function(){URL.revokeObjectURL(u);try{ok(olah(img,img.naturalWidth||img.width,img.naturalHeight||img.height))}catch(e){lewatBitmap().then(ok,gagal)}};
+  img.onerror=function(){URL.revokeObjectURL(u);lewatBitmap().then(ok,gagal)};img.src=u})}
 function kartuNota(){
  return "";
  var f=S.foto||{},ids=Object.keys(f).filter(function(id){return S.tx.some(function(x){return x.id===id})}),
@@ -3784,7 +3788,7 @@ document.addEventListener("change",function(ev){
    if(!fk.img)return;
    var ada=o&&(o.total>0||o.tgl);
    var tk=/(toko|mart|market|shop|store|apotek|warung|depot|kios|bengkel|cafe|resto|^ud |^cv |^pt )/i.test(o.toko||"")?o.toko:"";fk.isi=ada?{tgl:o.tgl||"",nom:o.total>0?String(Math.round(o.total)):"",cat:tk?("Nota "+tk).slice(0,100):"Nota belanja"}:null;
-   fk.msg=ada?("Terbaca dari nota"+(tk?": "+tk:"")+(o.total>0?" · total Rp"+Math.round(o.total).toLocaleString("id-ID"):"")+(o.tgl?" · tanggal "+o.tgl:"")+". Kotak berbingkai emas = hasil bacaan. Periksa, pilih kategori, lalu simpan."+(o.total>0&&!o.yakin?" Perhatian: tulisan TOTAL tidak ditemukan, yang diambil angka terbesar. Cocokkan dengan nota.":"")):"Foto tersimpan sebagai lampiran, tetapi isi nota belum terbaca otomatis. Isi nominal sendiri.";
+   fk.msg=ada?("Terbaca dari nota"+(tk?": "+tk:"")+(o.total>0?" · total Rp"+Math.round(o.total).toLocaleString("id-ID"):"")+(o.tgl?" · tanggal "+o.tgl:"")+". Kotak berbingkai emas = hasil bacaan. Periksa, pilih kategori, lalu simpan."+(o.tgl?"":" Tanggal belum terbaca, tanggal diisi hari ini: ganti kalau perlu.")+(o.total>0&&!o.yakin?" Perhatian: tulisan TOTAL tidak ditemukan, yang diambil angka terbesar. Cocokkan dengan nota.":"")):"Foto tersimpan sebagai lampiran, tetapi isi nota belum terbaca otomatis. Isi nominal sendiri.";
   }).catch(function(){fk.isi=null;fk.msg="Foto siap, tetapi isi nota tidak bisa dibaca otomatis"+(navigator.onLine?"":" (pemakaian pertama perlu internet untuk mengunduh pembaca)")+". Isi nominal sendiri."}).then(function(){draw()});
  }).catch(function(){fk.img="";fk.isi=null;fk.msg="Foto tidak bisa dipakai. Coba foto lain.";draw()});
 });
@@ -5955,6 +5959,8 @@ function angka(t){
 }
 var BLN={jan:1,feb:2,mar:3,apr:4,mei:5,may:5,jun:6,jul:7,agu:8,ags:8,aug:8,sep:9,okt:10,oct:10,nov:11,des:12,dec:12};
 function iso(y,m,d){y=+y;if(y<100)y+=2000;m=+m;d=+d;if(!(y>2000&&y<2100&&m>=1&&m<=12&&d>=1&&d<=31))return "";return y+"-"+(m<10?"0":"")+m+"-"+(d<10?"0":"")+d}
+function tglWajar(s){if(!s)return "";var d=new Date(s+"T12:00:00"),n=new Date();if(isNaN(d))return "";var sel=(n-d)/864e5;return sel>=-2&&sel<=400?s:""}
+function normTgl(t){return String(t).replace(/(^|[^0-9A-Za-z])([0-9oOiIlzZ]{1,2})([\/.\-])([0-9oOiIlzZ]{1,2})([\/.\-])([0-9oOiIlzZ]{2,4})(?![0-9A-Za-z])/g,function(m,a,d,s1,mo,s2,y){var f=function(x){return x.replace(/[oO]/g,"0").replace(/[iIl]/g,"1").replace(/[zZ]/g,"2")};return a+f(d)+s1+f(mo)+s2+f(y)})}
 function cariTgl(t){
  var m,r;
  if((m=/(\d{1,2})\s+([A-Za-z]{3})[a-z]*\.?\s+(\d{4})/.exec(t))&&BLN[m[2].toLowerCase()])return iso(m[3],BLN[m[2].toLowerCase()],m[1]);
@@ -5985,7 +5991,7 @@ function urCrypto(teks){
 /* ---------- nota kasir ---------- */
 function urNota(teks){
  teks=String(teks).replace(/(\d)[ ]*([.,])[ ]*(?=\d{3}(?!\d))/g,"$1$2");
- var L=String(teks).split(/\n/).map(function(x){return x.replace(/\s+/g," ").trim()}).filter(Boolean),o={toko:"",total:0,tgl:cariTgl(teks),yakin:false},best=-1;
+ var L=String(teks).split(/\n/).map(function(x){return x.replace(/\s+/g," ").trim()}).filter(Boolean),o={toko:"",total:0,tgl:tglWajar(cariTgl(normTgl(teks))),yakin:false},best=-1;
  for(var i=0;i<Math.min(L.length,4);i++){var s=L[i].replace(/[^A-Za-z0-9 .&'-]/g,"").trim();if(/[A-Za-z]{3}/.test(s)&&!/(jl\.?|jalan|telp|tel|hp|wa|no\.|npwp|struk|nota|tanggal|kasir)/i.test(s)){o.toko=s.slice(0,40);break}}
  var nil=function(s){var a=s.match(/(?:Rp\.?\s*)?\d[\d.,]*\d|\d/g)||[];var v=a.map(angka).filter(function(x){return x>=100});return v.length?v[v.length-1]:0};
  var PR=[[/grand\s*total|total\s*bayar|total\s*belanja|total\s*harga|jumlah\s*bayar|total\s*tagihan/i,3],[/(^|\s)total(\s|:|$)/i,2],[/(^|\s)jumlah(\s|:|$)/i,1]];
@@ -5995,7 +6001,7 @@ function urNota(teks){
  });
  o.yakin=best>=1;
  var jm=0,bj=0;L.forEach(function(r){var m=/=\s*([\d.,]{4,})\s*$/.exec(r);if(m){var v=angka(m[1]);if(v>=100){jm+=v;bj++}}});
- if(bj>=2&&jm>0){o.jumlah=jm;if(!o.total||o.total!==jm){if(!o.total||o.total<jm/5||o.total>jm*5){o.total=jm;o.yakin=false}}}
+ if(bj>=2&&jm>0){o.jumlah=jm;if(o.total&&o.total===jm)o.yakin=true;if(!o.total||o.total!==jm){if(!o.total||o.total<jm/5||o.total>jm*5){o.total=jm;o.yakin=false}}}
  if(!o.total){var mx=0;L.forEach(function(s){if(/kembali|tunai|cash|change|telp|npwp|no\b/i.test(s))return;var v=nil(s);if(v>mx&&v<1e11)mx=v});o.total=mx}
  return o;
 }
