@@ -362,6 +362,12 @@ function save(){try{localStorage.setItem("jc_fin",JSON.stringify(S))}catch(e){}}
 function sum(a,f){return a.reduce(function(t,x){return t+f(x)},0)}
 var MJEM=["Antam","UBS","Galeri24","Cukim","Perhiasan","Emas batangan lain","Lainnya"];
 function mjOpt(){return '<option value="">Pilih jenis emas</option>'+MJEM.map(function(m){return '<option>'+m+'</option>'}).join("")}
+/* kadar emas sebagai pecahan 0..1: kolom kadar, atau tulisan "kadar sekitar 76,1%" di keterangan; tanpa kadar = dihitung 100% */
+function kadarEm(x){
+ if(!x)return 0;var k=+x.kadar||0;
+ if(!(k>0)){var m=/kadar sekitar\s*(\d{1,3}(?:[.,]\d+)?)\s*%/i.exec(String(x.ket||"")+" "+String(x.cat||""));k=m?+m[1].replace(",","."):0}
+ return k>0&&k<=100?k/100:0;
+}
 function emasLap(list){
  var l=list.filter(function(x){return x.usaha==="emas"}).map(function(x,i){return{x:x,i:i}}).sort(function(a,b){return a.x.tgl.localeCompare(b.x.tgl)||a.i-b.i}).map(function(o){return o.x});
  var g=0,c=0,r={gram:0,modal:0,beli:0,jual:0,gb:0,gj:0,real:0,lebih:0,rl:{},lots:{}},urut=[];
@@ -379,9 +385,10 @@ function emasLap(list){
    }
    r.rl[x.id]=x.nom-hpp;r.real+=x.nom-hpp;r.jual+=x.nom;r.gj+=q;
    g=Math.max(0,g-jq);c=Math.max(0,c-hpp);
-  }else{g+=q;c+=x.nom;r.beli+=x.nom;r.gb+=q;r.lots[x.id]={sisa:q,unit:q>0?x.nom/q:0,tgl:x.tgl,gram:q};urut.push(x.id)}
+  }else{g+=q;c+=x.nom;r.beli+=x.nom;r.gb+=q;r.lots[x.id]={sisa:q,unit:q>0?x.nom/q:0,tgl:x.tgl,gram:q,kd:kadarEm(x)||1};urut.push(x.id)}
  });
  r.gram=Math.round(g*10000)/10000;r.modal=r.gram>0?c:0;
+ var kr=0;urut.forEach(function(id){var o=r.lots[id];kr+=o.sisa*(1-o.kd)});r.murni=Math.max(0,Math.round((g-kr)*10000)/10000);
  return r;
 }
 function hit(){
@@ -400,7 +407,7 @@ function hit(){
  function net(k){return sum(S.tx.filter(function(x){return x.kat===k}),function(x){return x.tipe==="out"?x.nom:-x.nom})}
  h.tab=Math.max(0,h.tabAwal+net("Tabungan"));h.piu=Math.max(0,h.piuAwal+net("Piutang"));
  h.asetTx=Math.max(0,net("Aset"));
- var em_=emasLap(S.tx);h.emasGram=em_.gram;h.emasModal=em_.modal;h.emasKini=Math.max(0,+(S.profil&&S.profil.emasKini)||0);h.emasNilai=em_.gram>0?(h.emasKini>0?em_.gram*h.emasKini:em_.modal):0;h.emasReal=em_.real;
+ var em_=emasLap(S.tx);h.emasGram=em_.gram;h.emasMurni=em_.murni;h.emasModal=em_.modal;h.emasKini=Math.max(0,+(S.profil&&S.profil.emasKini)||0);h.emasNilai=em_.gram>0?(h.emasKini>0?em_.murni*h.emasKini:em_.modal):0;h.emasReal=em_.real;
  h.nw=h.saldo+h.aset+h.asetTx+h.krip+h.emasNilai+h.tab+h.piu-h.utang;
  var m=S.tx.filter(function(x){return x.tgl.slice(0,7)===bln});
  h.inB=sum(m.filter(function(x){return x.tipe==="in"}),function(x){return x.nom});
@@ -587,7 +594,7 @@ function bersih(d){
  return{
   profil:{nama:str(p.nama,60),target:Math.max(1,num(p.target)||500000000),emasKini:Math.max(0,num(p.emasKini)),foto:okFoto(p.foto)},
   neraca:arr(d.neraca,500).map(function(x){return{id:idb(x.id),jenis:(x.jenis==="aset"||x.jenis==="utang"||x.jenis==="tabungan"||x.jenis==="piutang")?x.jenis:"kas",nama:str(x.nama,80),nilai:num(x.nilai)}}),
-  tx:arr(d.tx,5000).map(function(x){var o={id:idb(x.id),tgl:tg(x.tgl),tipe:x.tipe==="in"?"in":"out",kat:str(x.kat,40),nom:num(x.nom),cat:str(x.cat,120)};if(x.usaha==="tambang"&&(x.tj==="modal"||x.tj==="biaya"||x.tj==="rawat"||x.tj==="hasil"||x.tj==="aset")){o.usaha="tambang";o.tj=x.tj;if(x.tj==="rawat"&&num(x.persen)>0)o.persen=Math.min(100,num(x.persen));if(num(x.ton)>0)o.ton=num(x.ton)}if(x.usaha==="emas"&&(x.ej==="beli"||x.ej==="jual")){o.usaha="emas";o.ej=x.ej;if(num(x.gram)>0)o.gram=num(x.gram)}if(x.ref)o.ref=String(x.ref).replace(/[^\w-]/g,"").slice(0,24);return o}),
+  tx:arr(d.tx,5000).map(function(x){var o={id:idb(x.id),tgl:tg(x.tgl),tipe:x.tipe==="in"?"in":"out",kat:str(x.kat,40),nom:num(x.nom),cat:str(x.cat,120)};if(x.usaha==="tambang"&&(x.tj==="modal"||x.tj==="biaya"||x.tj==="rawat"||x.tj==="hasil"||x.tj==="aset")){o.usaha="tambang";o.tj=x.tj;if(x.tj==="rawat"&&num(x.persen)>0)o.persen=Math.min(100,num(x.persen));if(num(x.ton)>0)o.ton=num(x.ton)}if(x.usaha==="emas"&&(x.ej==="beli"||x.ej==="jual")){o.usaha="emas";o.ej=x.ej;if(num(x.gram)>0)o.gram=num(x.gram);if(num(x.kadar)>0&&num(x.kadar)<=100)o.kadar=num(x.kadar);if(x.ket)o.ket=str(x.ket,120);if(MJEM.indexOf(x.mj)>=0)o.mj=x.mj;if(x.lot)o.lot=idb(x.lot)}if(x.ref)o.ref=String(x.ref).replace(/[^\w-]/g,"").slice(0,24);return o}),
   tam:arr(d.tam,2000).map(function(x){return{id:idb(x.id),tgl:tg(x.tgl),ton:num(x.ton),harga:num(x.harga),biaya:num(x.biaya)}}),
   kripto:arr(d.kripto,200).map(function(x){return{id:idb(x.id),koin:str(x.koin,12),qty:num(x.qty),beli:num(x.beli),kini:num(x.kini)}}),
   ang:ang,k3:k3,cadangan:num(d.cadangan),ext:bExt(d.ext),foto:bFoto(d.foto)
@@ -1852,7 +1859,7 @@ function isiLaporanSemua(){
  var rc=rincianProyek(b.t);
  if(rc.length)o+='<div class="card" style="margin-bottom:16px"><h3>Rincian keterangan per proyek tambang</h3><div class="scroll"><table class="tbl"><tr><th>Proyek / status</th><th>Tanggal</th><th>Jenis</th><th>Keterangan</th><th class="r">Nominal</th></tr>'+rc.map(function(r){return '<tr><td>'+esc(r[0])+'</td><td>'+esc(r[1])+'</td><td>'+esc(r[2])+'</td><td>'+esc(r[3])+'</td><td class="r '+(r[4]<0?"neg":"pos")+'">'+(r[4]<0?"-":"+")+rp(Math.abs(r[4]))+'</td></tr>'}).join("")+'</table></div><p class="k" style="margin:8px 0 0">Keterangan sesuai yang diinput di transaksi, dikelompokkan menurut label proyek dan statusnya.</p></div>';
  var re=ringkasEmas(b.t);
- o+='<div class="card" style="margin-bottom:16px"><h3>Investasi Emas</h3><div class="scroll"><table class="tbl">'+[["Pembelian emas ("+String(Math.round(re.gb*10000)/10000).replace(".",",")+" g)",re.beli],["Penjualan emas ("+String(Math.round(re.gj*10000)/10000).replace(".",",")+" g)",re.jual],["Untung / rugi terealisasi periode ini",re.real],["Emas dimiliki kini ("+String(h.emasGram).replace(".",",")+" g), modal sisa",h.emasModal],["Nilai emas kini",h.emasNilai],["Untung / rugi belum terealisasi",h.emasGram>0&&h.emasKini>0?h.emasNilai-h.emasModal:0]].map(function(r){return '<tr><td>'+r[0]+'</td><td class="r '+(/untung/i.test(r[0])?(r[1]>=0?"pos":"neg"):"")+'">'+rp(r[1])+'</td></tr>'}).join("")+'</table></div></div>';
+ o+='<div class="card" style="margin-bottom:16px"><h3>Investasi Emas</h3><div class="scroll"><table class="tbl">'+[["Pembelian emas ("+String(Math.round(re.gb*10000)/10000).replace(".",",")+" g)",re.beli],["Penjualan emas ("+String(Math.round(re.gj*10000)/10000).replace(".",",")+" g)",re.jual],["Untung / rugi terealisasi periode ini",re.real],["Emas dimiliki kini ("+String(h.emasGram).replace(".",",")+" g), modal sisa",h.emasModal],["Nilai emas kini"+(h.emasMurni<h.emasGram?" (emas murni "+String(h.emasMurni).replace(".",",")+" g)":""),h.emasNilai],["Untung / rugi belum terealisasi",h.emasGram>0&&h.emasKini>0?h.emasNilai-h.emasModal:0]].map(function(r){return '<tr><td>'+r[0]+'</td><td class="r '+(/untung/i.test(r[0])?(r[1]>=0?"pos":"neg"):"")+'">'+rp(r[1])+'</td></tr>'}).join("")+'</table></div></div>';
  o+=kartuCryptoLap(h,b);
  var ap=KAT.filter(function(k){return (S.ang[k]||0)>0||b.kat[k]>0});
  o+='<div class="card" style="margin-bottom:16px"><h3>Anggaran dan realisasi</h3>'+(ap.length?'<div class="scroll"><table class="tbl"><tr><th>Pos</th><th class="r">Batas</th><th class="r">Terpakai</th><th class="r">Sisa</th><th>Status</th></tr>'+ap.map(function(k){
@@ -1932,7 +1939,7 @@ function susun(){
  var rc=rincianProyek(b.t);
  if(rc.length)S_.push({t:"Rincian keterangan per proyek tambang",ket:"Keterangan sesuai yang diinput di transaksi, dikelompokkan menurut label proyek dan statusnya.",cols:[{h:"Proyek / status"},{h:"Tanggal"},{h:"Jenis"},{h:"Keterangan"},{h:"Nominal",u:1}],rows:rc});
  var re=ringkasEmas(b.t);
- S_.push({t:"Investasi Emas",cols:[{h:"Item"},{h:"Nominal",u:1}],rows:[["Pembelian emas ("+String(Math.round(re.gb*10000)/10000).replace(".",",")+" g)",re.beli],["Penjualan emas ("+String(Math.round(re.gj*10000)/10000).replace(".",",")+" g)",re.jual],["Untung / rugi terealisasi periode ini",re.real],["Emas dimiliki kini ("+String(h.emasGram).replace(".",",")+" g), modal sisa",h.emasModal],["Nilai emas kini",h.emasNilai],["Untung / rugi belum terealisasi",h.emasGram>0&&h.emasKini>0?h.emasNilai-h.emasModal:0]]});
+ S_.push({t:"Investasi Emas",cols:[{h:"Item"},{h:"Nominal",u:1}],rows:[["Pembelian emas ("+String(Math.round(re.gb*10000)/10000).replace(".",",")+" g)",re.beli],["Penjualan emas ("+String(Math.round(re.gj*10000)/10000).replace(".",",")+" g)",re.jual],["Untung / rugi terealisasi periode ini",re.real],["Emas dimiliki kini ("+String(h.emasGram).replace(".",",")+" g), modal sisa",h.emasModal],["Nilai emas kini"+(h.emasMurni<h.emasGram?" (emas murni "+String(h.emasMurni).replace(".",",")+" g)":""),h.emasNilai],["Untung / rugi belum terealisasi",h.emasGram>0&&h.emasKini>0?h.emasNilai-h.emasModal:0]]});
  S_.push({t:"Crypto",cols:[{h:"Item"},{h:"Nominal",u:1}],rows:cryptoRows(h,b)});
  if(S.kripto.length)S_.push({t:"Crypto - posisi per koin",cols:[{h:"Koin"},{h:"Jumlah"},{h:"Status"},{h:"Harga beli"},{h:"Harga kini / jual"},{h:"Nilai / hasil",u:1},{h:"Untung / rugi",u:1}],rows:cryptoKoin()});
  var ap=KAT.filter(function(k){return (S.ang[k]||0)>0||b.kat[k]>0});
@@ -2741,6 +2748,7 @@ function buatEm(d,tampil){
  if(!(nom>0)){tampil("Isi total uang (Rp) lebih dari nol.");return false}
  var x={id:uid(),tgl:/^\d{4}-\d{2}-\d{2}$/.test(d.tgl)?d.tgl:tgl(0),tipe:ej==="beli"?"out":"in",kat:"Emas",nom:nom,
   cat:((ej==="beli"?"Beli":"Jual")+" emas "+String(gram).replace(".",",")+" g"+(ket?": "+ket:"")).slice(0,120),usaha:"emas",ej:ej,gram:gram,ket:ket,mj:MJEM.indexOf(d.mj)>=0?d.mj:""};
+ if(ej==="beli"&&+d.kadar>0){if(+d.kadar>100){tampil("Kadar tidak boleh lebih dari 100%.");return false}x.kadar=+d.kadar}
  if(x.mj)x.cat=(x.cat.replace(" g"," g "+x.mj)).slice(0,120);
  var k=kunciEm(x);
  if(emTx().some(function(y){return kunciEm(y)===k})&&izinEm!==k){izinEm=k;tampil("Catatan emas yang sama persis sudah ada (tanggal, jenis, gram, nominal, dan nama sama). Tekan Simpan sekali lagi hanya jika ini memang catatan terpisah.");return false}
@@ -2773,7 +2781,7 @@ function kartuEm(h){
   var pl=h.emasNilai-h.emasModal,pp=h.emasModal>0?Math.round(Math.abs(pl)/h.emasModal*1000)/10:0;
   add(pl<0?(pp>=10?2:1):0,"Emas "+(pl>=0?"untung ":"rugi ")+rp(Math.abs(pl))+" (belum terealisasi)","Modal "+rp(h.emasModal)+" untuk "+gm(e.gram)+", nilai sekarang "+rp(h.emasNilai)+" ("+(pl>=0?"+":"-")+pp+"%).",(pl>=0?"+":"-")+pp+"%");
   var avg=h.emasModal/e.gram;
-  add(0,"Harga rata-rata beli "+rp(Math.round(avg))+"/g","Harga sekarang "+rp(kini)+"/g. Titik impas di "+rp(Math.round(avg))+"/g.",rp(Math.round(avg)));
+  add(0,"Harga rata-rata beli "+rp(Math.round(avg))+"/g","Harga 24K sekarang "+rp(kini)+"/g. Titik impas di harga 24K "+rp(Math.round(e.murni>0?h.emasModal/e.murni:avg))+"/g.",rp(Math.round(avg)));
  }
  if(e.real!==0)add(0,"Untung terealisasi "+rp(e.real),"Dari penjualan emas dibanding harga rata-rata belinya.",e.real>=0?"Untung":"Rugi");
  if(e.gram>0&&h.nw>0&&h.emasNilai>0){var por=Math.round(h.emasNilai/h.nw*100);if(por>50)add(1,"Emas "+por+"% dari kekayaan bersih","Cukup terpusat di satu jenis aset. Pertimbangkan menyebar ke aset lain atau menjaga kas cukup.",por+"%")}
@@ -2793,7 +2801,7 @@ function kartuEm(h){
 function dataEm(h){
  var l=emTx().sort(function(a,b){return a.tgl.localeCompare(b.tgl)}),e=emasLap(l),bl=[];
  for(var i=5;i>=0;i--){var b=blE(i),m=l.filter(function(x){return x.tgl.slice(0,7)===b});bl.push({bulan:b,beli:sum(m.filter(function(x){return x.ej==="beli"}),function(x){return x.nom}),gramBeli:g4(sum(m.filter(function(x){return x.ej==="beli"}),function(x){return x.gram||0})),jual:sum(m.filter(function(x){return x.ej==="jual"}),function(x){return x.nom}),gramJual:g4(sum(m.filter(function(x){return x.ej==="jual"}),function(x){return x.gram||0}))})}
- return{hariIni:tgl(0),emasDimilikiGram:g4(e.gram),modalSisa:Math.round(e.modal),hargaRataRataBeliPerGram:e.gram>0?Math.round(e.modal/e.gram):null,hargaSekarangPerGram:h.emasKini||null,nilaiSekarang:Math.round(h.emasNilai),
+ return{hariIni:tgl(0),emasDimilikiGram:g4(e.gram),emasMurniGram:g4(e.murni),modalSisa:Math.round(e.modal),hargaRataRataBeliPerGram:e.gram>0?Math.round(e.modal/e.gram):null,hargaSekarangPerGram:h.emasKini||null,nilaiSekarang:Math.round(h.emasNilai),
   untungBelumTerealisasi:h.emasKini>0?Math.round(h.emasNilai-h.emasModal):null,untungTerealisasi:Math.round(e.real),porsiDariKekayaanBersihPersen:h.nw>0?Math.round(h.emasNilai/h.nw*100):null,kasSaldo:h.saldo,
   enamBulan:bl,riwayatTerbaru:l.slice(-12).reverse().map(function(x){return{tgl:x.tgl,jenis:x.ej,gram:x.gram,total:x.nom,hargaPerGram:x.gram>0?Math.round(x.nom/x.gram):null}})};
 }
@@ -2903,18 +2911,21 @@ V.emas=function(h){
  lotOpt=Object.keys(e.lots).filter(function(id){return e.lots[id].sisa>0.00005}).sort(function(a,b){return e.lots[b].tgl.localeCompare(e.lots[a].tgl)}).map(function(id){var o=e.lots[id];return '<option value="'+esc(id)+'">'+esc(o.tgl)+" · sisa "+esc(gm(o.sisa))+" · "+rp(Math.round(o.unit))+"/g</option>"}).join(""),
  ascs=emTx().map(function(x,i){return{x:x,i:i}}).sort(function(a,b){return a.x.tgl.localeCompare(b.x.tgl)||a.i-b.i}).map(function(o){return o.x});
  return head("INVESTASI EMAS","Catat jual-beli emas. Nilainya ikut ke Dashboard, Laporan, dan kekayaan bersih.")+kartuEm(h)+(sampleEm?kartuAIEm():"")+kartuRi()+
- '<div class="grid" style="margin-bottom:16px">'+stat("Emas dimiliki",gm(e.gram))+stat("Modal (sisa)",rp(e.modal))+stat("Nilai sekarang",rp(h.emasNilai))+stat("Untung / rugi (belum realisasi)",kini>0||e.gram===0?rp(pl):"Isi harga hari ini",pl>=0?"pos":"neg")+stat("Untung terealisasi",rp(e.real),e.real>=0?"pos":"neg")+stat("Harga rata-rata beli",e.gram>0?rp(Math.round(e.modal/e.gram))+"/g":"-")+'</div>'+
- '<div class="card"><h3>Catat jual-beli emas</h3><form class="form" data-f="emas"><label>Jenis transaksi<select name="ej"><option value="beli">Beli emas</option><option value="jual">Jual emas</option></select></label><label>Jenis emas<select name="mj">'+mjOpt()+'</select></label><label id="emLotL" hidden>Dijual dari pembelian<select name="lot" id="emLot">'+lotOpt+'</select></label><label>Tanggal<input name="tgl" type="date" value="'+tgl(0)+'" required></label><label>Gram<input name="gram" type="number" step="any" min="0.0001" required placeholder="Contoh: 5"></label><label><span id="emHgL">Harga beli per gram (Rp)</span><input name="hg" type="number" min="1" step="any" placeholder="Contoh: 1500000"></label><label>Total uang (Rp)<input name="nom" type="number" min="1" required placeholder="Total dibayar atau diterima (terisi otomatis)"></label><label>Keterangan<input name="cat" placeholder="Contoh: toko emas"></label><p class="k" id="emPrev" hidden style="margin:0"></p><button class="btn">Simpan</button></form><p id="emMsg" class="k neg" role="alert" hidden style="margin:10px 0 0"></p>'+
- '<div class="scroll"><table class="tbl"><tr><th>Hari, tanggal</th><th>Jenis transaksi</th><th>Jenis emas</th><th class="r">Berat emas</th><th class="r">Harga beli /g</th><th class="r">Harga jual /g</th><th class="r">Total</th><th class="r">Rata-rata /g</th><th>Keterangan</th><th></th></tr>'+
+ '<div class="grid" style="margin-bottom:16px">'+stat("Emas dimiliki",gm(e.gram))+stat("Emas murni",gm(e.murni))+stat("Modal (sisa)",rp(e.modal))+stat("Nilai sekarang",rp(h.emasNilai))+stat("Untung / rugi (belum realisasi)",kini>0||e.gram===0?rp(pl):"Isi harga hari ini",pl>=0?"pos":"neg")+stat("Untung terealisasi",rp(e.real),e.real>=0?"pos":"neg")+stat("Harga rata-rata beli",e.gram>0?rp(Math.round(e.modal/e.gram))+"/g":"-")+'</div>'+
+ '<div class="card"><h3>Catat jual-beli emas</h3><form class="form" data-f="emas"><label>Jenis transaksi<select name="ej"><option value="beli">Beli emas</option><option value="jual">Jual emas</option></select></label><label>Jenis emas<select name="mj">'+mjOpt()+'</select></label><label id="emLotL" hidden>Dijual dari pembelian<select name="lot" id="emLot">'+lotOpt+'</select></label><label>Tanggal<input name="tgl" type="date" value="'+tgl(0)+'" required></label><label>Gram<input name="gram" type="number" step="any" min="0.0001" required placeholder="Contoh: 5"></label><label id="emKdL">Kadar emas (%)<input name="kadar" type="number" step="any" min="0" max="100" placeholder="Kosong = dihitung 100%"></label><label><span id="emHgL">Harga beli per gram (Rp)</span><input name="hg" type="number" min="1" step="any" placeholder="Contoh: 1500000"></label><label>Total uang (Rp)<input name="nom" type="number" min="1" required placeholder="Total dibayar atau diterima (terisi otomatis)"></label><label>Keterangan<input name="cat" placeholder="Contoh: toko emas"></label><p class="k" id="emPrev" hidden style="margin:0"></p><button class="btn">Simpan</button></form><p id="emMsg" class="k neg" role="alert" hidden style="margin:10px 0 0"></p>'+
+ '<div class="scroll"><table class="tbl"><tr><th>Hari, tanggal</th><th>Jenis transaksi</th><th>Jenis emas</th><th class="r">Berat emas</th><th class="r">Kadar (%)</th><th class="r">Emas murni</th><th class="r">Harga beli /g</th><th class="r">Harga 24K hari ini /g<br>(baris Jual: harga jual)</th><th class="r">Nilai hari ini</th><th class="r">Total modal</th><th class="r">Rata-rata /g</th><th>Keterangan</th><th class="r">Untung / rugi</th><th></th></tr>'+
  l.slice(0,100).map(function(x){
   var g=x.gram||0,jual=x.ej==="jual",per=g>0?Math.round(x.nom/g):0,L=x.lot&&e.lots[x.lot]||(!jual&&e.lots[x.id]),pos=ascs.indexOf(x),ra=emasLap(ascs.slice(0,pos+1)),rata=ra.gram>0?Math.round(ra.modal/ra.gram):0,
   hr=["Minggu","Senin","Selasa","Rabu","Kamis","Jumat","Sabtu"][new Date(x.tgl+"T00:00:00").getDay()]||"",
-  hb=jual?(L?Math.round(L.unit):0):per,hj=jual?per:kini,st,cl="k";
-  if(jual){var rv=e.rl[x.id]||0;st=(rv>=0?"Untung ":"Rugi ")+rp(Math.abs(rv));cl=rv>=0?"pos":"neg"}
-  else if(L&&L.sisa<=0.00005)st="Sudah terjual semua";
-  else if(kini>0&&L){var pv=Math.round((kini-L.unit)*L.sisa);st=(pv>=0?"Untung ":"Rugi ")+rp(Math.abs(pv))+" (sisa "+gm(L.sisa)+", belum dijual)";cl=pv>=0?"pos":"neg"}
-  else st="Isi harga jual untuk melihat untung/rugi";
-  return '<tr><td>'+esc(hr)+', '+esc(x.tgl)+'</td><td>'+(jual?"Jual":"Beli")+'</td><td>'+esc(mjEm(x)||(x.lot&&mjEm(S.tx.filter(function(y){return y.id===x.lot})[0]||{}))||"-")+'</td><td class="r">'+esc(gm(g))+'</td><td class="r">'+(hb?rp(hb):"-")+'</td><td class="r"><input type="number" min="0" step="any" style="width:130px;padding:6px 10px" value="'+(hj||"")+'" '+(jual?'data-emjual="'+esc(x.id)+'"':'data-emkini="1"')+' aria-label="Harga jual per gram" placeholder="Harga/gram"></td><td class="r '+(jual?"pos":"neg")+'">'+(jual?"+":"-")+rp(x.nom)+'</td><td class="r">'+(rata?rp(rata):"-")+'</td><td><b class="'+cl+'">'+st+'</b>'+(ketEm(x)?'<br><span class="k">'+esc(ketEm(x))+'</span>':"")+'</td><td class="r"><button class="x" aria-label="Hapus" data-del="tx:'+esc(x.id)+'">✕</button></td></tr>'}).join("")+'</table></div>'+(l.length?'<p class="k" style="margin:8px 0 0">Penjualan selalu diambil dari satu pembelian yang sudah dicatat. Pada baris Beli, Harga jual = harga hari ini (satu harga untuk semua emas). Pada baris Jual, ubah harga untuk mengoreksi total yang diterima.</p>':empty("Belum ada catatan emas."))+'</div>';
+  hb=jual?(L?Math.round(L.unit):0):per,hj=jual?per:kini,cl="k",kd=jual?(L?L.kd:1):(kadarEm(x)||1),nk=!jual&&!kadarEm(x)&&["Antam","UBS","Galeri24"].indexOf(mjEm(x))<0,nh=!jual&&L&&L.sisa>0.00005&&kini>0?L.sisa*kd*kini:0,ur="-",uk="",g2=function(n){return String(Math.round(n*100)/100).replace(".",",")};
+  if(jual){var rv=e.rl[x.id]||0;ur=(rv>=0?"+":"-")+rp(Math.round(Math.abs(rv)));uk="sudah dijual";cl=rv>=0?"pos":"neg"}
+  else if(L&&L.sisa<=0.00005)uk="sudah terjual semua";
+  else if(kini>0&&L){var pv=Math.round((kini*kd-L.unit)*L.sisa);ur=(pv>=0?"+":"-")+rp(Math.abs(pv));uk="sisa "+gm(L.sisa)+", belum dijual";cl=pv>=0?"pos":"neg"}
+  else uk="isi harga 24K hari ini";
+  return '<tr><td>'+esc(hr)+', '+esc(x.tgl)+'</td><td>'+(jual?"Jual":"Beli")+'</td><td>'+esc(mjEm(x)||(x.lot&&mjEm(S.tx.filter(function(y){return y.id===x.lot})[0]||{}))||"-")+'</td><td class="r">'+esc(gm(g))+'</td><td class="r">'+(jual?g2(kd*100)+"%":'<input type="number" min="0" max="100" step="any" style="width:92px;padding:6px 10px" value="'+(kadarEm(x)?Math.round(kd*10000)/100:"")+'" data-emkadar="'+esc(x.id)+'" aria-label="Kadar emas persen" placeholder="100">')+'</td><td class="r" style="white-space:nowrap">'+g2(g*kd)+' g</td><td class="r">'+(hb?rp(hb):"-")+'</td><td class="r"><input type="number" min="0" step="any" style="width:130px;padding:6px 10px" value="'+(hj||"")+'" '+(jual?'data-emjual="'+esc(x.id)+'"':'data-emkini="1"')+' aria-label="Harga jual per gram" placeholder="Harga/gram"></td><td class="r" style="white-space:nowrap"><b>'+(nh?rp(Math.round(nh)):"-")+'</b></td><td class="r '+(jual?"pos":"neg")+'" style="white-space:nowrap">'+(jual?"+":"-")+rp(x.nom)+(jual?'<br><span class="k">uang diterima</span>':"")+'</td><td class="r">'+(rata?rp(rata):"-")+'</td><td style="min-width:220px"><span class="k">'+([ketEm(x)?esc(ketEm(x)):"",nk?"Kadar belum diisi, dihitung 100%.":""].filter(Boolean).join("<br>")||"-")+'</span></td><td class="r" style="white-space:nowrap"><b class="'+cl+'">'+ur+'</b>'+(uk?'<br><span class="k">'+esc(uk)+'</span>':"")+'</td><td class="r"><button class="x" aria-label="Hapus" data-del="tx:'+esc(x.id)+'">✕</button></td></tr>'}).join("")+(l.length?(function(){
+  var b='style="background:rgba(212,160,23,.12);font-weight:700;white-space:nowrap"',td=function(v,c){return '<td class="r '+(c||"")+'" '+b+'>'+v+'</td>'},g2=function(n){return String(Math.round(n*100)/100).replace(".",",")},ada=kini>0&&e.gram>0,re=Math.round(e.real);
+  return '<tr id="emSisa"><td colspan="3" '+b+'>Emas yang masih dimiliki</td>'+td(gm(e.gram))+td(e.gram>0?g2(e.murni/e.gram*100)+"%":"-")+td(g2(e.murni)+" g")+td("-")+td(kini>0?rp(kini):"-")+td(ada?rp(Math.round(h.emasNilai)):"-")+td(rp(Math.round(e.modal)))+td(e.gram>0?rp(Math.round(e.modal/e.gram)):"-")+td("")+td(ada?(pl>=0?"+":"-")+rp(Math.round(Math.abs(pl))):"-",ada?(pl>=0?"pos":"neg"):"")+td("")+'</tr>'+
+  '<tr id="emReal"><td colspan="12" '+b+'>Untung / rugi dari emas yang sudah dijual</td>'+td((re>=0?"+":"-")+rp(Math.abs(re)),re>=0?"pos":"neg")+td("")+'</tr>'})():"")+'</table></div>'+(l.length?'<p class="k" style="margin:8px 0 0">Penjualan selalu diambil dari satu pembelian yang sudah dicatat. Nilai hari ini = sisa berat × kadar × harga emas 24K hari ini. Harga 24K di baris Beli berlaku untuk semua emas. Isi kadar tiap pembelian; kalau kosong dihitung 100%. Pada baris Jual, ubah harga untuk mengoreksi total yang diterima.</p>':empty("Belum ada catatan emas."))+'</div>';
 };
 function prevEm(f){
  var p=f.querySelector("#emPrev");if(!p)return;
@@ -2934,8 +2945,9 @@ document.addEventListener("submit",function(e){
  buatEm(Object.fromEntries(new FormData(f)),function(t){var m2=document.getElementById("emMsg");if(m2){m2.textContent=t;m2.hidden=false}});
 },true);
 document.addEventListener("change",function(e){
- if(e.target.name==="ej"&&e.target.closest&&e.target.closest('[data-f="emas"]')){var ff=e.target.closest('[data-f="emas"]'),on=e.target.value==="jual",lb=ff.querySelector("#emLotL");if(lb)lb.hidden=!on;if(ff.elements.lot)ff.elements.lot.required=on;return}
+ if(e.target.name==="ej"&&e.target.closest&&e.target.closest('[data-f="emas"]')){var ff=e.target.closest('[data-f="emas"]'),on=e.target.value==="jual",lb=ff.querySelector("#emLotL");if(lb)lb.hidden=!on;var kl=ff.querySelector("#emKdL");if(kl)kl.hidden=on;if(ff.elements.lot)ff.elements.lot.required=on;return}
  if(e.target.dataset&&e.target.dataset.emjual!==undefined){var t=S.tx.find(function(y){return y.id===e.target.dataset.emjual}),v=Math.max(0,+e.target.value||0);if(t&&v>0&&t.gram>0){t.nom=Math.round(v*t.gram);save();draw()}else draw();return}
+ if(e.target.dataset&&e.target.dataset.emkadar!==undefined){var tk=S.tx.find(function(y){return y.id===e.target.dataset.emkadar}),kv=+e.target.value||0;if(tk){if(kv>0&&kv<=100)tk.kadar=kv;else if(e.target.value==="")delete tk.kadar;save()}draw();return}
  if(e.target.dataset&&e.target.dataset.emkini!==undefined){S.profil.emasKini=Math.max(0,+e.target.value||0);save();draw();return}
  /* form Transaksi Harian */
  var f=e.target.closest&&e.target.closest('[data-f="tx"]');if(!f||!f.elements.kat)return;
@@ -2964,10 +2976,20 @@ draw();
 /* Investasi Emas: Tabel BJ (berat jenis) untuk memperkirakan kadar emas saat membeli. Hanya menghitung; tidak mengubah atau menyimpan data transaksi. */
 (function(){
 "use strict";
-var AU=19.32,LG={perak:["Perak",10.49],tembaga:["Tembaga",8.96]},bj={ud:"",air:"",cara:"geser",logam:"perak",hg:"",pot:"0",rs:"0"};
+var AU=19.32,LG={perak:["Perak",10.49],tembaga:["Tembaga",8.96]},bj={ud:"",air:"",cara:"geser",teliti:"0.1",logam:"perak",hg:"",pot:"0",rs:"0"};
 function f2(n,d){return n.toFixed(d==null?2:d).replace(".",",")}
 function bjDari(x,r){return 1/(x/AU+(1-x)/r)}
 function kadarDari(b,r){return (1/b-1/r)/(1/AU-1/r)}
+function saranAngka(ud,r,geser){
+ var a=ud/AU,b=ud/r,w=geser?[a,b]:[ud-b,ud-a];
+ return "Untuk emas "+f2(ud,2)+" g, "+(geser?"angka timbangan saat dicelup":"berat di dalam air")+" seharusnya sekitar "+f2(w[0],2)+" sampai "+f2(w[1],2)+" g.";
+}
+function rentang(ud,air,r,geser){
+ var t=(+bj.teliti||0.1)/2,mn=1,mx=0;
+ [-t,t].forEach(function(d1){[-t,t].forEach(function(d2){
+  var u=ud+d1,a=air+d2,v=geser?a:u-a,x=v>0?kadarDari(u/v,r):1;x=Math.max(0,Math.min(1,x));if(x<mn)mn=x;if(x>mx)mx=x})});
+ return [mn,mx];
+}
 function hitung(){
  var ud=+bj.ud,air=+bj.air,r=LG[bj.logam][1];
  var geser=bj.cara!=="gantung";
@@ -2975,8 +2997,9 @@ function hitung(){
  if(geser&&!(air>0))return {pesan:"Angka timbangan saat dicelup harus lebih dari nol. Timbang ulang."};
  if(!geser&&air>=ud)return {pesan:"Berat di air harus lebih kecil dari berat di udara. Timbang ulang."};
  var b=geser?ud/air:ud/(ud-air);
- if(b>AU+0.2||b<r-0.2)return {pesan:"Berat jenis "+f2(b)+" di luar batas wajar untuk emas dengan campuran "+LG[bj.logam][0].toLowerCase()+". Timbang ulang atau cek apakah ada rongga, tanah, atau logam lain."};
+ if(b>AU+0.2||b<r-0.2)return {pesan:"Kedua angka ini tidak cocok (BJ "+f2(b)+"). "+saranAngka(ud,r,geser)+" Periksa apakah kedua angka dari emas yang sama, lalu timbang ulang. Bila angkanya sudah benar, mungkin ada rongga, tanah, atau logam lain."};
  var x=Math.max(0,Math.min(1,kadarDari(b,r))),o={bj:b,x:x,kadar:x*100,karat:x*24,murni:ud*x},hg=+bj.hg,pot=Math.max(0,Math.min(100,+bj.pot||0));
+ o.rt=rentang(ud,air,r,geser);
  var rs=Math.max(0,+bj.rs||0);
  if(hg>0){o.hg=hg;o.pot=pot;o.rs=rs;o.hgKadar=x*hg;o.potRp=o.hgKadar*pot/100;o.hb=Math.max(0,o.hgKadar-o.potRp-rs);o.nilai=Math.round(ud*o.hb)}
  return o;
@@ -2986,6 +3009,7 @@ function hasilHtml(){
  if(o.pesan)return '<p class="k" style="margin:0">'+esc(o.pesan)+'</p>';
  var kt=function(k,v,lebar){return '<div style="border:1px solid var(--line,#e5dcc0);border-radius:12px;padding:8px 12px;'+(lebar?'grid-column:1/-1;background:rgba(212,160,23,.12);':'')+'"><div class="k" style="font-size:.78rem">'+k+'</div><div style="font-weight:800;font-size:1.1rem">'+v+'</div></div>'};
  return '<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:0">'+kt("Berat jenis (BJ)",f2(o.bj))+kt("Perkiraan kadar",f2(o.kadar,1)+"%")+kt("Setara",f2(o.karat,1)+" karat")+kt("Emas murni",f2(o.murni,2)+" g")+(o.nilai?kt("Harga emas 24K × kadar, per gram",rp(Math.round(o.hgKadar)))+kt("Total resiko per gram",rp(Math.round(o.potRp+o.rs)))+kt("Harga beli per gram",rp(Math.round(o.hb)),true)+kt("Perkiraan total ("+f2(+bj.ud,2)+" g)",rp(o.nilai),true):"")+'</div>'+
+  (function(){var a=o.rt[0]*100,b=o.rt[1]*100,l=b-a>10;return '<p id="bjRentang" class="k'+(l?' neg':'')+'" style="margin:8px 0 0">Karena ketelitian timbangan '+esc(bj.teliti.replace(".",","))+' g, kadar sebenarnya bisa antara <b>'+f2(a,0)+'% sampai '+f2(b,0)+'%</b>.'+(l?' Rentang ini terlalu lebar untuk menentukan harga. Pakai timbangan yang lebih teliti atau uji kadar dengan alat.':'')+'</p>'})()+
   (o.nilai?'':'<p class="k" style="margin:8px 0 0">Isi harga emas 24K per gram untuk melihat perkiraan nilai.</p>');
 }
 function tabelHtml(){
@@ -3002,6 +3026,7 @@ function kartuBJ(h){
  '<div class="form" style="margin-bottom:10px"><label>Cara timbang<select data-bj="cara"><option value="geser"'+(bj.cara!=="gantung"?" selected":"")+'>Air digeser (angka naik di timbangan saat dicelup)</option><option value="gantung"'+(bj.cara==="gantung"?" selected":"")+'>Digantung (berat emas di dalam air)</option></select></label>'+
  '<label>Berat di udara (g)<input data-bj="ud" type="number" step="any" min="0" inputmode="decimal" value="'+esc(bj.ud)+'" placeholder="Contoh: 38,6"></label>'+
  '<label>'+(bj.cara==="gantung"?"Berat di dalam air (g)":"Angka timbangan saat dicelup (g)")+'<input data-bj="air" type="number" step="any" min="0" inputmode="decimal" value="'+esc(bj.air)+'" placeholder="'+(bj.cara==="gantung"?"Contoh: 36,4":"Contoh: 2,4")+'"></label>'+
+ '<label>Ketelitian timbangan<select data-bj="teliti"><option value="0.1"'+(bj.teliti==="0.1"?" selected":"")+'>0,1 g</option><option value="0.01"'+(bj.teliti==="0.01"?" selected":"")+'>0,01 g</option></select></label>'+
  '<label>Campuran utama<select data-bj="logam"><option value="perak"'+(bj.logam==="perak"?" selected":"")+'>Perak (umum pada emas tambang)</option><option value="tembaga"'+(bj.logam==="tembaga"?" selected":"")+'>Tembaga</option></select></label>'+
  '<label>Harga emas 24K per gram (Rp)<input data-bj="hg" type="number" step="any" min="0" inputmode="numeric" value="'+esc(bj.hg)+'" placeholder="Terisi dari harga hari ini bila ada"></label>'+
  '<label>Presentase Resiko (%)<input data-bj="pot" type="number" step="any" min="0" max="100" inputmode="decimal" value="'+esc(bj.pot)+'" placeholder="0"></label>'+
@@ -3018,7 +3043,7 @@ function sisipIsi(o){
  if(isiBJ.n!==jmlEm()){isiBJ=null;return o}
  var a=o.indexOf('data-f="emas"'),b=a<0?-1:o.indexOf("</form>",a);if(b<0)return o;
  var f=o.slice(a,b);
- ["gram","hg","nom","cat"].forEach(function(n){if(isiBJ[n]==null||isiBJ[n]==="")return;
+ ["gram","kadar","hg","nom","cat"].forEach(function(n){if(isiBJ[n]==null||isiBJ[n]==="")return;
   f=f.replace(new RegExp('(<input name="'+n+'")([^>]*>)'),function(m,p1,p2){return p1+' value="'+esc(isiBJ[n])+'"'+p2.replace(/ value="[^"]*"/,"")})});
  return o.slice(0,a)+f+o.slice(b);
 }
@@ -3040,12 +3065,12 @@ document.addEventListener("click",function(e){
  var f=document.querySelector('[data-f="emas"]');if(!f){pesan("Formulir Beli emas tidak ditemukan.");return}
  function isi(n,v){var el=f.elements[n];if(!el)return;el.value=v;el.dispatchEvent(new Event("input",{bubbles:true}))}
  if(f.elements.ej&&f.elements.ej.value!=="beli"){f.elements.ej.value="beli";f.elements.ej.dispatchEvent(new Event("change",{bubbles:true}))}
- isi("gram",String(+(+bj.ud).toFixed(4)));
+ isi("gram",String(+(+bj.ud).toFixed(4)));isi("kadar",String(+o.kadar.toFixed(2)));
  isi("cat","BJ "+f2(o.bj)+", kadar sekitar "+f2(o.kadar,1)+"% ("+f2(o.karat,1)+" karat)"+(o.nilai?", harga beli "+rp(Math.round(o.hb))+"/g":""));
  if(o.nilai){isi("nom",String(o.nilai))}
  if(o.nilai&&f.elements.hg){f.elements.hg.value=String(Math.round(o.hb))}
- isiBJ={n:jmlEm(),gram:f.elements.gram.value,hg:f.elements.hg?f.elements.hg.value:"",nom:f.elements.nom.value,cat:f.elements.cat.value};
- pesan("Sudah diisi ke formulir di bawah"+(o.nilai?" (gram, total uang, keterangan).":" (gram dan keterangan). Isi total uang sendiri.")+" Periksa dulu, lalu tekan Simpan.");
+ isiBJ={n:jmlEm(),gram:f.elements.gram.value,kadar:f.elements.kadar?f.elements.kadar.value:"",hg:f.elements.hg?f.elements.hg.value:"",nom:f.elements.nom.value,cat:f.elements.cat.value};
+ pesan("Sudah diisi ke formulir di bawah"+(o.nilai?" (gram, kadar, harga, total uang, keterangan).":" (gram, kadar, dan keterangan). Isi total uang sendiri.")+" Periksa dulu, lalu tekan Simpan.");
  f.scrollIntoView({behavior:"smooth",block:"center"});
 });
 })();
