@@ -2961,6 +2961,93 @@ draw();
 })();
 </script>
 <script type="text/jc-app">
+/* Investasi Emas: Tabel BJ (berat jenis) untuk memperkirakan kadar emas saat membeli. Hanya menghitung; tidak mengubah atau menyimpan data transaksi. */
+(function(){
+"use strict";
+var AU=19.32,LG={perak:["Perak",10.49],tembaga:["Tembaga",8.96]},bj={ud:"",air:"",logam:"perak",hg:"",pot:"0",rs:"0"};
+function f2(n,d){return n.toFixed(d==null?2:d).replace(".",",")}
+function bjDari(x,r){return 1/(x/AU+(1-x)/r)}
+function kadarDari(b,r){return (1/b-1/r)/(1/AU-1/r)}
+function hitung(){
+ var ud=+bj.ud,air=+bj.air,r=LG[bj.logam][1];
+ if(!(ud>0)||!(air>=0)||bj.air==="")return {pesan:"Isi berat di udara dan berat di air."};
+ if(air>=ud)return {pesan:"Berat di air harus lebih kecil dari berat di udara. Timbang ulang."};
+ var b=ud/(ud-air);
+ if(b>AU+0.2||b<r-0.2)return {pesan:"Berat jenis "+f2(b)+" di luar batas wajar untuk emas dengan campuran "+LG[bj.logam][0].toLowerCase()+". Timbang ulang atau cek apakah ada rongga, tanah, atau logam lain."};
+ var x=Math.max(0,Math.min(1,kadarDari(b,r))),o={bj:b,x:x,kadar:x*100,karat:x*24,murni:ud*x},hg=+bj.hg,pot=Math.max(0,Math.min(100,+bj.pot||0));
+ var rs=Math.max(0,+bj.rs||0);
+ if(hg>0){o.hg=hg;o.pot=pot;o.rs=rs;o.hgKadar=x*hg;o.potRp=o.hgKadar*pot/100;o.hb=Math.max(0,o.hgKadar-o.potRp-rs);o.nilai=Math.round(ud*o.hb)}
+ return o;
+}
+function hasilHtml(){
+ var o=hitung();
+ if(o.pesan)return '<p class="k" style="margin:0">'+esc(o.pesan)+'</p>';
+ var kt=function(k,v,lebar){return '<div style="border:1px solid var(--line,#e5dcc0);border-radius:12px;padding:8px 12px;'+(lebar?'grid-column:1/-1;background:rgba(212,160,23,.12);':'')+'"><div class="k" style="font-size:.78rem">'+k+'</div><div style="font-weight:800;font-size:1.1rem">'+v+'</div></div>'};
+ return '<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:0">'+kt("Berat jenis (BJ)",f2(o.bj))+kt("Perkiraan kadar",f2(o.kadar,1)+"%")+kt("Setara",f2(o.karat,1)+" karat")+kt("Emas murni",f2(o.murni,2)+" g")+(o.nilai?kt("Harga emas 24K × kadar, per gram",rp(Math.round(o.hgKadar)))+kt("Total resiko per gram",rp(Math.round(o.potRp+o.rs)))+kt("Harga beli per gram",rp(Math.round(o.hb)),true)+kt("Perkiraan total ("+f2(+bj.ud,2)+" g)",rp(o.nilai),true):"")+'</div>'+
+  (o.nilai?'':'<p class="k" style="margin:8px 0 0">Isi harga emas 24K per gram untuk melihat perkiraan nilai.</p>');
+}
+function tabelHtml(){
+ var o=hitung(),r=LG[bj.logam][1],rows="",ada=!o.pesan,dekat=-1,md=9;
+ var K=[99.9,99,95,90,85,80,75,70,65,60,55,50];
+ if(ada)K.forEach(function(k,i){var d=Math.abs(k-o.kadar);if(d<md){md=d;dekat=i}});
+ K.forEach(function(k,i){var x=k/100;rows+='<tr'+(i===dekat?' style="background:rgba(212,160,23,.18);font-weight:700"':'')+'><td>'+f2(k,k>=99?1:0)+'%</td><td>'+f2(x*24,1)+'</td><td class="r">'+f2(bjDari(x,10.49))+'</td><td class="r">'+f2(bjDari(x,8.96))+'</td></tr>'});
+ return '<div class="scroll" style="margin-top:12px"><table class="tbl"><tr><th>Kadar emas</th><th>Karat</th><th class="r">BJ (campur perak)</th><th class="r">BJ (campur tembaga)</th></tr>'+rows+'</table></div>';
+}
+function kartuBJ(h){
+ var kini=(S.profil&&+S.profil.emasKini)||0;if(!bj.hg&&kini>0)bj.hg=String(kini);
+ return '<div class="card" id="bjKartu" style="margin-bottom:16px"><h3>⚖️ Tabel BJ emas (cek kadar saat membeli)</h3>'+
+ '<p class="k" style="margin:0 0 10px">Timbang emas di udara, lalu timbang lagi saat tercelup di air (jangan menyentuh dasar atau dinding). Aplikasi menghitung berat jenis (BJ) dan memperkirakan kadarnya. Hasilnya perkiraan untuk emas yang bercampur perak atau tembaga saja; untuk pembelian besar tetap cek dengan uji api atau alat kadar.</p>'+
+ '<div class="form" style="margin-bottom:10px"><label>Berat di udara (g)<input data-bj="ud" type="number" step="any" min="0" inputmode="decimal" value="'+esc(bj.ud)+'" placeholder="Contoh: 10,5"></label>'+
+ '<label>Berat di dalam air (g)<input data-bj="air" type="number" step="any" min="0" inputmode="decimal" value="'+esc(bj.air)+'" placeholder="Contoh: 9,9"></label>'+
+ '<label>Campuran utama<select data-bj="logam"><option value="perak"'+(bj.logam==="perak"?" selected":"")+'>Perak (umum pada emas tambang)</option><option value="tembaga"'+(bj.logam==="tembaga"?" selected":"")+'>Tembaga</option></select></label>'+
+ '<label>Harga emas 24K per gram (Rp)<input data-bj="hg" type="number" step="any" min="0" inputmode="numeric" value="'+esc(bj.hg)+'" placeholder="Terisi dari harga hari ini bila ada"></label>'+
+ '<label>Presentase Resiko (%)<input data-bj="pot" type="number" step="any" min="0" max="100" inputmode="decimal" value="'+esc(bj.pot)+'" placeholder="0"></label>'+
+ '<label>Resiko per gram (Rp)<input data-bj="rs" type="number" step="any" min="0" inputmode="numeric" value="'+esc(bj.rs)+'" placeholder="0"></label></div>'+
+ '<div id="bjHasil">'+hasilHtml()+'</div>'+
+ '<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px"><button class="btn sm" type="button" data-bj-pakai="1">Isi ke formulir Beli emas</button><button class="btn line sm" type="button" data-bj-kosong="1">Kosongkan</button></div>'+
+ '<p id="bjMsg" class="k" role="status" hidden style="margin:8px 0 0"></p>'+
+ '<div id="bjTabel">'+tabelHtml()+'</div></div>';
+}
+var v0=V.emas,isiBJ=null;
+function jmlEm(){return S.tx.filter(function(x){return x.usaha==="emas"}).length}
+function sisipIsi(o){
+ if(!isiBJ)return o;
+ if(isiBJ.n!==jmlEm()){isiBJ=null;return o}
+ var a=o.indexOf('data-f="emas"'),b=a<0?-1:o.indexOf("</form>",a);if(b<0)return o;
+ var f=o.slice(a,b);
+ ["gram","hg","nom","cat"].forEach(function(n){if(isiBJ[n]==null||isiBJ[n]==="")return;
+  f=f.replace(new RegExp('(<input name="'+n+'")([^>]*>)'),function(m,p1,p2){return p1+' value="'+esc(isiBJ[n])+'"'+p2.replace(/ value="[^"]*"/,"")})});
+ return o.slice(0,a)+f+o.slice(b);
+}
+if(typeof v0==="function")V.emas=function(h){
+ var o=v0(h),pen='<div class="card"><h3>Catat jual-beli emas</h3>',i=o.indexOf(pen);
+ o=i<0?o:o.slice(0,i)+kartuBJ(h)+o.slice(i);
+ return sisipIsi(o);
+};
+document.addEventListener("input",function(e){var t=e.target,f=t&&t.closest&&t.closest('[data-f="emas"]');if(f&&isiBJ&&t.name&&isiBJ.hasOwnProperty(t.name))isiBJ[t.name]=t.value});
+function segar(){var a=document.getElementById("bjHasil"),b=document.getElementById("bjTabel");if(a)a.innerHTML=hasilHtml();if(b)b.innerHTML=tabelHtml()}
+function pesan(t){var m=document.getElementById("bjMsg");if(m){m.textContent=t;m.hidden=!t}}
+document.addEventListener("input",function(e){var t=e.target;if(!t||!t.dataset||t.dataset.bj===undefined||t.tagName==="SELECT")return;bj[t.dataset.bj]=t.value;segar()});
+document.addEventListener("change",function(e){var t=e.target;if(!t||!t.dataset||t.dataset.bj===undefined)return;bj[t.dataset.bj]=t.value;segar()});
+document.addEventListener("click",function(e){
+ var k=e.target.closest&&e.target.closest("[data-bj-kosong]");
+ if(k){bj.ud="";bj.air="";bj.pot="0";bj.rs="0";bj.hg="";isiBJ=null;draw();return}
+ var b=e.target.closest&&e.target.closest("[data-bj-pakai]");if(!b)return;
+ var o=hitung();if(o.pesan){pesan(o.pesan);return}
+ var f=document.querySelector('[data-f="emas"]');if(!f){pesan("Formulir Beli emas tidak ditemukan.");return}
+ function isi(n,v){var el=f.elements[n];if(!el)return;el.value=v;el.dispatchEvent(new Event("input",{bubbles:true}))}
+ if(f.elements.ej&&f.elements.ej.value!=="beli"){f.elements.ej.value="beli";f.elements.ej.dispatchEvent(new Event("change",{bubbles:true}))}
+ isi("gram",String(+(+bj.ud).toFixed(4)));
+ isi("cat","BJ "+f2(o.bj)+", kadar sekitar "+f2(o.kadar,1)+"% ("+f2(o.karat,1)+" karat)"+(o.nilai?", harga beli "+rp(Math.round(o.hb))+"/g":""));
+ if(o.nilai){isi("nom",String(o.nilai))}
+ if(o.nilai&&f.elements.hg){f.elements.hg.value=String(Math.round(o.hb))}
+ isiBJ={n:jmlEm(),gram:f.elements.gram.value,hg:f.elements.hg?f.elements.hg.value:"",nom:f.elements.nom.value,cat:f.elements.cat.value};
+ pesan("Sudah diisi ke formulir di bawah"+(o.nilai?" (gram, total uang, keterangan).":" (gram dan keterangan). Isi total uang sendiri.")+" Periksa dulu, lalu tekan Simpan.");
+ f.scrollIntoView({behavior:"smooth",block:"center"});
+});
+})();
+</script>
+<script type="text/jc-app">
 /* Trading Crypto: Cek data ganda (lewat kartu umum), Notifikasi, Saran AI, dan cegah input ganda. */
 (function(){
 "use strict";
