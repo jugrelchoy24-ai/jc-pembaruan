@@ -2964,15 +2964,17 @@ draw();
 /* Investasi Emas: Tabel BJ (berat jenis) untuk memperkirakan kadar emas saat membeli. Hanya menghitung; tidak mengubah atau menyimpan data transaksi. */
 (function(){
 "use strict";
-var AU=19.32,LG={perak:["Perak",10.49],tembaga:["Tembaga",8.96]},bj={ud:"",air:"",logam:"perak",hg:"",pot:"0",rs:"0"};
+var AU=19.32,LG={perak:["Perak",10.49],tembaga:["Tembaga",8.96]},bj={ud:"",air:"",cara:"geser",logam:"perak",hg:"",pot:"0",rs:"0"};
 function f2(n,d){return n.toFixed(d==null?2:d).replace(".",",")}
 function bjDari(x,r){return 1/(x/AU+(1-x)/r)}
 function kadarDari(b,r){return (1/b-1/r)/(1/AU-1/r)}
 function hitung(){
  var ud=+bj.ud,air=+bj.air,r=LG[bj.logam][1];
- if(!(ud>0)||!(air>=0)||bj.air==="")return {pesan:"Isi berat di udara dan berat di air."};
- if(air>=ud)return {pesan:"Berat di air harus lebih kecil dari berat di udara. Timbang ulang."};
- var b=ud/(ud-air);
+ var geser=bj.cara!=="gantung";
+ if(!(ud>0)||!(air>=0)||bj.air==="")return {pesan:geser?"Isi berat di udara dan angka timbangan saat emas dicelup.":"Isi berat di udara dan berat di dalam air."};
+ if(geser&&!(air>0))return {pesan:"Angka timbangan saat dicelup harus lebih dari nol. Timbang ulang."};
+ if(!geser&&air>=ud)return {pesan:"Berat di air harus lebih kecil dari berat di udara. Timbang ulang."};
+ var b=geser?ud/air:ud/(ud-air);
  if(b>AU+0.2||b<r-0.2)return {pesan:"Berat jenis "+f2(b)+" di luar batas wajar untuk emas dengan campuran "+LG[bj.logam][0].toLowerCase()+". Timbang ulang atau cek apakah ada rongga, tanah, atau logam lain."};
  var x=Math.max(0,Math.min(1,kadarDari(b,r))),o={bj:b,x:x,kadar:x*100,karat:x*24,murni:ud*x},hg=+bj.hg,pot=Math.max(0,Math.min(100,+bj.pot||0));
  var rs=Math.max(0,+bj.rs||0);
@@ -2996,9 +2998,10 @@ function tabelHtml(){
 function kartuBJ(h){
  var kini=(S.profil&&+S.profil.emasKini)||0;if(!bj.hg&&kini>0)bj.hg=String(kini);
  return '<div class="card" id="bjKartu" style="margin-bottom:16px"><h3>⚖️ Tabel BJ emas (cek kadar saat membeli)</h3>'+
- '<p class="k" style="margin:0 0 10px">Timbang emas di udara, lalu timbang lagi saat tercelup di air (jangan menyentuh dasar atau dinding). Aplikasi menghitung berat jenis (BJ) dan memperkirakan kadarnya. Hasilnya perkiraan untuk emas yang bercampur perak atau tembaga saja; untuk pembelian besar tetap cek dengan uji api atau alat kadar.</p>'+
- '<div class="form" style="margin-bottom:10px"><label>Berat di udara (g)<input data-bj="ud" type="number" step="any" min="0" inputmode="decimal" value="'+esc(bj.ud)+'" placeholder="Contoh: 10,5"></label>'+
- '<label>Berat di dalam air (g)<input data-bj="air" type="number" step="any" min="0" inputmode="decimal" value="'+esc(bj.air)+'" placeholder="Contoh: 9,9"></label>'+
+ '<p class="k" style="margin:0 0 10px">'+(bj.cara==="gantung"?"Timbang emas di udara, lalu timbang lagi saat digantung dan tercelup di air (jangan menyentuh dasar atau dinding).":"Timbang emas di udara. Lalu taruh gelas berisi air di timbangan, tekan TARE sampai nol, dan celupkan emas yang digantung benang tanpa menyentuh dasar atau dinding. Angka yang muncul dimasukkan ke kolom kedua.")+' Aplikasi menghitung berat jenis (BJ) dan memperkirakan kadarnya. Hasilnya perkiraan untuk emas yang bercampur perak atau tembaga saja; untuk pembelian besar tetap cek dengan uji api atau alat kadar.</p>'+
+ '<div class="form" style="margin-bottom:10px"><label>Cara timbang<select data-bj="cara"><option value="geser"'+(bj.cara!=="gantung"?" selected":"")+'>Air digeser (angka naik di timbangan saat dicelup)</option><option value="gantung"'+(bj.cara==="gantung"?" selected":"")+'>Digantung (berat emas di dalam air)</option></select></label>'+
+ '<label>Berat di udara (g)<input data-bj="ud" type="number" step="any" min="0" inputmode="decimal" value="'+esc(bj.ud)+'" placeholder="Contoh: 38,6"></label>'+
+ '<label>'+(bj.cara==="gantung"?"Berat di dalam air (g)":"Angka timbangan saat dicelup (g)")+'<input data-bj="air" type="number" step="any" min="0" inputmode="decimal" value="'+esc(bj.air)+'" placeholder="'+(bj.cara==="gantung"?"Contoh: 36,4":"Contoh: 2,4")+'"></label>'+
  '<label>Campuran utama<select data-bj="logam"><option value="perak"'+(bj.logam==="perak"?" selected":"")+'>Perak (umum pada emas tambang)</option><option value="tembaga"'+(bj.logam==="tembaga"?" selected":"")+'>Tembaga</option></select></label>'+
  '<label>Harga emas 24K per gram (Rp)<input data-bj="hg" type="number" step="any" min="0" inputmode="numeric" value="'+esc(bj.hg)+'" placeholder="Terisi dari harga hari ini bila ada"></label>'+
  '<label>Presentase Resiko (%)<input data-bj="pot" type="number" step="any" min="0" max="100" inputmode="decimal" value="'+esc(bj.pot)+'" placeholder="0"></label>'+
@@ -3028,7 +3031,7 @@ document.addEventListener("input",function(e){var t=e.target,f=t&&t.closest&&t.c
 function segar(){var a=document.getElementById("bjHasil"),b=document.getElementById("bjTabel");if(a)a.innerHTML=hasilHtml();if(b)b.innerHTML=tabelHtml()}
 function pesan(t){var m=document.getElementById("bjMsg");if(m){m.textContent=t;m.hidden=!t}}
 document.addEventListener("input",function(e){var t=e.target;if(!t||!t.dataset||t.dataset.bj===undefined||t.tagName==="SELECT")return;bj[t.dataset.bj]=t.value;segar()});
-document.addEventListener("change",function(e){var t=e.target;if(!t||!t.dataset||t.dataset.bj===undefined)return;bj[t.dataset.bj]=t.value;segar()});
+document.addEventListener("change",function(e){var t=e.target;if(!t||!t.dataset||t.dataset.bj===undefined)return;bj[t.dataset.bj]=t.value;if(t.dataset.bj==="cara"){bj.air="";draw();return}segar()});
 document.addEventListener("click",function(e){
  var k=e.target.closest&&e.target.closest("[data-bj-kosong]");
  if(k){bj.ud="";bj.air="";bj.pot="0";bj.rs="0";bj.hg="";isiBJ=null;draw();return}
