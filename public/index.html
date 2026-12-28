@@ -228,11 +228,21 @@ function kunci(pw,salt,iter){return crypto.subtle.importKey("raw",enc.encode(pw)
 function sandi(key,obj){var iv=crypto.getRandomValues(new Uint8Array(12));return crypto.subtle.encrypt({name:"AES-GCM",iv:iv},key,enc.encode(JSON.stringify(obj))).then(function(ct){return{v:1,k:"pbkdf2-sha256",i:st.iter,s:b64(st.salt),iv:b64(iv),ct:b64(new Uint8Array(ct))}})}
 function buka(blob,pw){var salt=ub64(blob.s),it=blob.i||ITER;return kunci(pw,salt,it).then(function(key){return crypto.subtle.decrypt({name:"AES-GCM",iv:ub64(blob.iv)},key,ub64(blob.ct)).then(function(pt){return{key:key,salt:salt,iter:it,data:JSON.parse(dec.decode(pt))}})})}
 function galat(t){var e=document.getElementById("jcEncErr");if(!e){e=document.createElement("div");e.id="jcEncErr";e.setAttribute("role","alert");e.style.cssText="position:fixed;left:8px;right:8px;top:8px;z-index:99999;background:#b3261e;color:#fff;padding:10px 14px;border-radius:10px;font:600 14px sans-serif";document.body.appendChild(e)}e.textContent=t}
+/* Penyimpanan HP terbatas (sekitar 5,2 juta huruf). Versi cadangan di HP yang paling lama dilepas lebih dulu supaya catatan utama selalu muat. */
+var KUOTA=5242880;
+function buangSnap(sisa){try{var a=JSON.parse(st.mem.jc_snap||"[]");if(!a.length||a.length<=sisa)return false;a.pop();if(a.length)st.mem.jc_snap=JSON.stringify(a);else delete st.mem.jc_snap;return true}catch(e){if(st.mem.jc_snap){delete st.mem.jc_snap;return true}return false}}
+function taksir(m){return JSON.stringify(m).length*1.36+300}
+function rapikanMem(){while(taksir(st.mem)>3600000&&buangSnap(1)){}while(taksir(st.mem)>4400000&&buangSnap(0)){}}
+function lain(){var n=0;for(var i=0;i<LS.length;i++){var k=LS.key(i);if(k===EK||KEYS.indexOf(k)>=0)continue;n+=k.length+(g0.call(LS,k)||"").length}return n}
+/* Isi wajib (tanpa versi cadangan, karena itu bisa dilepas) dibanding batas HP. */
+window.jcPakai=function(tambah){var n=lain(),k;if(st.aktif){var m={};for(k in st.mem)if(k!=="jc_snap")m[k]=st.mem[k];n+=taksir(m)+(tambah||0)*1.36}else{KEYS.forEach(function(k){if(k!=="jc_snap")n+=(g0.call(LS,k)||"").length});n+=tambah||0}return Math.round(n/KUOTA*100)};
+window.jcGalatSimpan=function(ya){if(ya)galat("Penyimpanan HP penuh. Catatan terakhir BELUM tersimpan di HP. Jangan tutup aplikasi: unduh cadangan dulu, lalu hapus beberapa foto nota lama.");else{var e=document.getElementById("jcEncErr");if(e)e.remove()}};
 function simpanEnc(){
  if(!st.aktif)return Promise.resolve();
  if(st.tulis){st.kotor=true;return Promise.resolve()}
  st.tulis=true;
- return sandi(st.key,st.mem).then(function(b){s0.call(LS,EK,JSON.stringify(b));if(st.key!==st.sesK){st.sesK=st.key;sesSimpan()}var e=document.getElementById("jcEncErr");if(e)e.remove();if(st.onw)try{st.onw()}catch(x){}}).catch(function(){galat("Gagal menyimpan data terenkripsi. Unduh cadangan sekarang.")}).then(function(){st.tulis=false;if(st.kotor){st.kotor=false;return simpanEnc()}})
+ function tulisB(b){try{s0.call(LS,EK,JSON.stringify(b));st.baru=null}catch(e){st.baru=JSON.stringify(b);if(buangSnap(0))return sandi(st.key,st.mem).then(tulisB);throw e}}
+ return Promise.resolve().then(function(){rapikanMem();return sandi(st.key,st.mem)}).then(tulisB).then(function(){if(st.key!==st.sesK){st.sesK=st.key;sesSimpan()}window.jcGalatSimpan(false);if(st.onw)try{st.onw()}catch(x){}}).catch(function(){window.jcGalatSimpan(true)}).then(function(){st.tulis=false;if(st.kotor){st.kotor=false;return simpanEnc()}})
 }
 function pasangShim(){
  if(Storage.prototype.__jcShim)return;Storage.prototype.__jcShim=true;
@@ -288,7 +298,7 @@ window.JCENC={
   return buka(JSON.parse(g0.call(LS,EK)),pw).then(function(){KEYS.forEach(function(k){if(Object.prototype.hasOwnProperty.call(st.mem,k))s0.call(LS,k,st.mem[k])});r0.call(LS,EK);r0.call(LS,"jc_fin_enc_flag");sesHapus();st.aktif=false;st.key=null;st.mem={}})
  },
  kunci:function(){return sesHapus().then(function(){location.reload()})},
- cadangan:function(){return g0.call(LS,EK)},
+ cadangan:function(){return st.baru||g0.call(LS,EK)},
  sandiTeks:function(t){if(!st.aktif||!st.key)return Promise.reject(new Error("tidak aktif"));return sandi(st.key,{t:String(t)})},
  bukaTeks:function(o){if(!st.aktif||!st.key||!o||b64(st.salt)!==o.s)return Promise.reject(new Error("kunci beda"));return crypto.subtle.decrypt({name:"AES-GCM",iv:ub64(o.iv)},st.key,ub64(o.ct)).then(function(pt){return JSON.parse(dec.decode(pt)).t})},
  setOnWrite:function(f){st.onw=f},
@@ -348,7 +358,8 @@ var KRA=function(){return S.kripto.filter(function(x){return !(+x.jual>0)})};
 var rp=function(n){return (n<0?"-":"")+"Rp"+Math.abs(Math.round(n)).toLocaleString("id-ID")};
 var esc=function(s){return String(s).replace(/[&<>"]/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]})};
 var uid=function(){return Date.now().toString(36)+Math.random().toString(36).slice(2,6)};
-function tgl(off){var d=new Date();d.setDate(d.getDate()-off);return d.toISOString().slice(0,10)}
+function tglLokal(d){function z(n){return(n<10?"0":"")+n}return d.getFullYear()+"-"+z(d.getMonth()+1)+"-"+z(d.getDate())}
+function tgl(off){var d=new Date();d.setDate(d.getDate()-off);return tglLokal(d)}
 function jcStamp(t){var d=t?new Date(t):new Date();if(isNaN(d.getTime()))d=new Date();function z(n){return(n<10?"0":"")+n}return d.getFullYear()+"-"+z(d.getMonth()+1)+"-"+z(d.getDate())+"_"+z(d.getHours())+"-"+z(d.getMinutes())}
 function demo(){return{profil:{nama:"",target:500000000},
  neraca:[{id:"a1",jenis:"kas",nama:"Tabungan Bank",nilai:25000000},{id:"a2",jenis:"kas",nama:"Dompet / Tunai",nilai:2000000},{id:"a3",jenis:"aset",nama:"Motor",nilai:18000000},{id:"u1",jenis:"utang",nama:"Cicilan HP",nilai:3000000}],
@@ -358,7 +369,9 @@ function demo(){return{profil:{nama:"",target:500000000},
 var S;
 try{S=JSON.parse(localStorage.getItem("jc_fin")||"null")}catch(e){S=null}
 if(!S)S=demo();
-function save(){try{localStorage.setItem("jc_fin",JSON.stringify(S))}catch(e){}}
+function save(){var j=JSON.stringify(S);for(;;){try{localStorage.setItem("jc_fin",j);if(!(window.JCENC&&JCENC.aktif())&&window.jcGalatSimpan)jcGalatSimpan(false);return}catch(e){var a=[];try{a=JSON.parse(localStorage.getItem("jc_snap")||"[]")}catch(x){}if(!a.length){if(window.jcGalatSimpan)jcGalatSimpan(true);return}a.pop();try{localStorage.removeItem("jc_snap");if(a.length)localStorage.setItem("jc_snap",JSON.stringify(a))}catch(x){}}}}
+/* Versi cadangan di HP: maksimal 7, dan totalnya dibatasi supaya tidak mendesak catatan utama. */
+function jcSnapTulis(a){while(a.length>7)a.pop();function u(){return a.reduce(function(n,x){return n+x.s.length},0)}while(a.length>1&&u()>1400000)a.pop();while(a.length){try{localStorage.setItem("jc_snap",JSON.stringify(a));return}catch(e){a.pop()}}}
 function sum(a,f){return a.reduce(function(t,x){return t+f(x)},0)}
 var MJEM=["Antam","UBS","Galeri24","Cukim","Perhiasan","Emas batangan lain","Lainnya"];
 function mjOpt(){return '<option value="">Pilih jenis emas</option>'+MJEM.map(function(m){return '<option>'+m+'</option>'}).join("")}
@@ -391,12 +404,22 @@ function emasLap(list){
  var kr=0;urut.forEach(function(id){var o=r.lots[id];kr+=o.sisa*(1-o.kd)});r.murni=Math.max(0,Math.round((g-kr)*10000)/10000);
  return r;
 }
+/* Kas Proyek: uang yang ada di proyek, dihitung dari catatan berlabel proyek + dana investor + setoran Anda (S.ext.kpm). Tidak mengubah transaksi. */
+function kasPx(id){
+ var e=S.ext||{},px=e.px||{},im=e.invm||{},ip={},t=0;(Array.isArray(e.inv)?e.inv:[]).forEach(function(v){ip[v.id]=v.px});
+ S.tx.forEach(function(x){var q=x.usaha==="tambang"?px[x.id]:(x.kat==="Dana Investor"||x.kat==="Bagi Hasil Investor")&&im[x.id]?ip[im[x.id].i]:"";if(q===id)t+=x.tipe==="in"?+x.nom||0:-(+x.nom||0)});
+ (Array.isArray(e.kpm)?e.kpm:[]).forEach(function(m){if(m.px===id)t+=m.j==="setor"?+m.nom||0:-(+m.nom||0)});
+ return t}
+function kasAktif(){var e=S.ext||{};return (Array.isArray(e.proyek)?e.proyek:[]).filter(function(p){return e.kp&&e.kp[p.id]&&e.kp[p.id].on})}
 function hit(){
  var bln=tgl(0).slice(0,7),h={};
  h.kasAwal=sum(S.neraca.filter(function(x){return x.jenis==="kas"}),function(x){return x.nilai});
  h.inAll=sum(S.tx.filter(function(x){return x.tipe==="in"}),function(x){return x.nom});
  h.outAll=sum(S.tx.filter(function(x){return x.tipe==="out"}),function(x){return x.nom});
- h.saldo=h.kasAwal+h.inAll-h.outAll;
+ var kpa=kasAktif();h.kpAda=kpa.length;h.kp=sum(kpa,function(p){return kasPx(p.id)});
+ /* proyek berjalan: belanja yang belum kembali = modal bekerja (bukan kerugian); laba investor yang belum dibayar bukan milik Anda */
+ h.kpW=0;h.kpH=0;if(window.jcKpNilai)kpa.forEach(function(p){var n=window.jcKpNilai(p.id);h.kpW+=n.w;h.kpH+=n.h});
+ h.saldo=h.kasAwal+h.inAll-h.outAll-h.kp;
  h.aset=sum(S.neraca.filter(function(x){return x.jenis==="aset"}),function(x){return x.nilai});
  h.utang=sum(S.neraca.filter(function(x){return x.jenis==="utang"}),function(x){return x.nilai});
  h.tabAwal=sum(S.neraca.filter(function(x){return x.jenis==="tabungan"}),function(x){return x.nilai});
@@ -410,7 +433,7 @@ function hit(){
  var em_=emasLap(S.tx);h.emasGram=em_.gram;h.emasMurni=em_.murni;h.emasModal=em_.modal;h.emasKini=Math.max(0,+(S.profil&&S.profil.emasKini)||0);h.emasNilai=em_.gram>0?(h.emasKini>0?em_.murni*h.emasKini:em_.modal):0;h.emasReal=em_.real;
  /* modal investor = titipan: ada di kas, tetapi bukan kekayaan sendiri */
  h.inv=Math.max(0,-net("Dana Investor")-sum((S.ext&&Array.isArray(S.ext.invAdj))?S.ext.invAdj:[],function(x){return +x.nom||0}));
- h.nw=h.saldo+h.aset+h.asetTx+h.krip+h.emasNilai+h.tab+h.piu-h.utang-h.inv;
+ h.nw=h.saldo+h.kp+h.kpW-h.kpH+h.aset+h.asetTx+h.krip+h.emasNilai+h.tab+h.piu-h.utang-h.inv;
  var m=S.tx.filter(function(x){return x.tgl.slice(0,7)===bln&&x.kat!=="Dana Investor"});
  h.inB=sum(m.filter(function(x){return x.tipe==="in"}),function(x){return x.nom});
  h.outB=sum(m.filter(function(x){return x.tipe==="out"}),function(x){return x.nom});
@@ -495,7 +518,7 @@ V.transaksi=function(h){
  '<div class="card"><form class="form" data-f="tx"><label>Tanggal<input name="tgl" type="date" required value="'+tgl(0)+'"></label><label>Jenis<select name="tipe"><option value="out">Pengeluaran</option><option value="in">Pemasukan</option></select></label><label>Kategori<select name="kat">'+KAT.map(function(k){return "<option>"+k+"</option>"}).join("")+'<option>Gaji</option><option>Usaha Lain</option><option>Aset</option><option>Crypto</option><option>Usaha Tambang</option></select></label><label id="txEjL" hidden>Jenis transaksi emas<select name="ej"><option value="beli">Beli emas</option><option value="jual">Jual emas</option></select></label><label id="txMjL" hidden>Jenis emas<select name="mj">'+mjOpt()+'</select></label><label id="txGrL" hidden>Gram emas<input name="gram" type="number" step="any" min="0.0001" placeholder="Contoh: 5"></label><label id="txTjL" hidden>Jenis usaha tambang<select name="tjt"><option value="modal">Modal pengolahan</option><option value="hasil">Hasil pengolahan</option><option value="aset">Aset tambang</option><option value="rawat">Biaya perawatan</option></select></label><label>Nominal (Rp)<input name="nom" type="number" min="1" required></label><label>Catatan<input name="cat" placeholder="Opsional"></label><button class="btn">Simpan</button></form><p class="k" style="margin:10px 0 0">Tabungan, Piutang, Aset, dan Crypto: pilih Pengeluaran untuk menyetor, meminjamkan, membeli aset, atau membeli crypto. Pilih Pemasukan untuk menarik tabungan, menerima pelunasan, menjual aset, atau menjual crypto.</p></div>'+
  kartuDaftarTx()};
 V.dashboard=function(h){
- var ms=[];for(var i=5;i>=0;i--){var d=new Date();d.setDate(1);d.setMonth(d.getMonth()-i);ms.push(d.toISOString().slice(0,7))}
+ var ms=[];for(var i=5;i>=0;i--){var d=new Date(tgl(0).slice(0,7)+"-01T00:00:00Z");d.setUTCMonth(d.getUTCMonth()-i);ms.push(d.toISOString().slice(0,7))}
  var dat=ms.map(function(m){var t=S.tx.filter(function(x){return x.tgl.slice(0,7)===m&&x.kat!=="Dana Investor"});return{m:m,i:sum(t.filter(function(x){return x.tipe==="in"}),function(x){return x.nom}),o:sum(t.filter(function(x){return x.tipe==="out"}),function(x){return x.nom})}});
  var mx=Math.max.apply(null,dat.map(function(d){return Math.max(d.i,d.o)}).concat([1]));
  var nm=["Jan","Feb","Mar","Apr","Mei","Jun","Jul","Agu","Sep","Okt","Nov","Des"];
@@ -595,15 +618,15 @@ function bersih(d){
  K3L.forEach(function(x,i){if(k[i]!==undefined)k3[i]=!!k[i]});
  return{
   profil:{nama:str(p.nama,60),target:Math.max(1,num(p.target)||500000000),emasKini:Math.max(0,num(p.emasKini)),foto:okFoto(p.foto)},
-  neraca:arr(d.neraca,500).map(function(x){return{id:idb(x.id),jenis:(x.jenis==="aset"||x.jenis==="utang"||x.jenis==="tabungan"||x.jenis==="piutang")?x.jenis:"kas",nama:str(x.nama,80),nilai:num(x.nilai)}}),
-  tx:arr(d.tx,5000).map(function(x){var o={id:idb(x.id),tgl:tg(x.tgl),tipe:x.tipe==="in"?"in":"out",kat:str(x.kat,40),nom:num(x.nom),cat:str(x.cat,120)};if(x.usaha==="tambang"&&(x.tj==="modal"||x.tj==="biaya"||x.tj==="rawat"||x.tj==="hasil"||x.tj==="aset")){o.usaha="tambang";o.tj=x.tj;if(x.tj==="rawat"&&num(x.persen)>0)o.persen=Math.min(100,num(x.persen));if(num(x.ton)>0)o.ton=num(x.ton);if(num(x.hb)>0)o.hb=num(x.hb);if(num(x.hk)>0&&num(x.hk)<=100)o.hk=num(x.hk)}if(x.usaha==="emas"&&(x.ej==="beli"||x.ej==="jual")){o.usaha="emas";o.ej=x.ej;if(num(x.gram)>0)o.gram=num(x.gram);if(num(x.kadar)>0&&num(x.kadar)<=100)o.kadar=num(x.kadar);if(x.ket)o.ket=str(x.ket,120);if(MJEM.indexOf(x.mj)>=0)o.mj=x.mj;if(x.lot)o.lot=idb(x.lot)}if(x.ref)o.ref=String(x.ref).replace(/[^\w-]/g,"").slice(0,24);return o}),
-  tam:arr(d.tam,2000).map(function(x){return{id:idb(x.id),tgl:tg(x.tgl),ton:num(x.ton),harga:num(x.harga),biaya:num(x.biaya)}}),
-  kripto:arr(d.kripto,200).map(function(x){return{id:idb(x.id),koin:str(x.koin,12),qty:num(x.qty),beli:num(x.beli),kini:num(x.kini)}}),
+  neraca:arr(d.neraca,20000).map(function(x){return{id:idb(x.id),jenis:(x.jenis==="aset"||x.jenis==="utang"||x.jenis==="tabungan"||x.jenis==="piutang")?x.jenis:"kas",nama:str(x.nama,80),nilai:num(x.nilai)}}),
+  tx:arr(d.tx,200000).map(function(x){var o={id:idb(x.id),tgl:tg(x.tgl),tipe:x.tipe==="in"?"in":"out",kat:str(x.kat,40),nom:num(x.nom),cat:str(x.cat,120)};if(x.usaha==="tambang"&&(x.tj==="modal"||x.tj==="biaya"||x.tj==="rawat"||x.tj==="hasil"||x.tj==="aset")){o.usaha="tambang";o.tj=x.tj;if(x.tj==="rawat"&&num(x.persen)>0)o.persen=Math.min(100,num(x.persen));if(num(x.ton)>0)o.ton=num(x.ton);if(num(x.hb)>0)o.hb=num(x.hb);if(num(x.hk)>0&&num(x.hk)<=100)o.hk=num(x.hk)}if(x.usaha==="emas"&&(x.ej==="beli"||x.ej==="jual")){o.usaha="emas";o.ej=x.ej;if(num(x.gram)>0)o.gram=num(x.gram);if(num(x.kadar)>0&&num(x.kadar)<=100)o.kadar=num(x.kadar);if(x.ket)o.ket=str(x.ket,120);if(MJEM.indexOf(x.mj)>=0)o.mj=x.mj;if(x.lot)o.lot=idb(x.lot)}if(x.ref)o.ref=String(x.ref).replace(/[^\w-]/g,"").slice(0,24);return o}),
+  tam:arr(d.tam,50000).map(function(x){return{id:idb(x.id),tgl:tg(x.tgl),ton:num(x.ton),harga:num(x.harga),biaya:num(x.biaya)}}),
+  kripto:arr(d.kripto,50000).map(function(x){var o={id:idb(x.id),koin:str(x.koin,12),qty:num(x.qty),beli:num(x.beli),kini:num(x.kini)};if(num(x.jual)>0){o.jual=num(x.jual);if(/^\d{4}-\d{2}-\d{2}$/.test(x.tglJual||""))o.tglJual=x.tglJual;if(x.jualTx)o.jualTx=idb(x.jualTx)}return o}),
   ang:ang,k3:k3,cadangan:num(d.cadangan),ext:bExt(d.ext),foto:bFoto(d.foto)
  };
 }
-function bExt(x){if(!x||typeof x!=="object"||Array.isArray(x))return undefined;try{var j=JSON.stringify(x);if(j.length>180000){x=JSON.parse(j);x.log=[];j=JSON.stringify(x);if(j.length>900000)return undefined}return JSON.parse(j)}catch(e){return undefined}}
-function bFoto(x){var o={};if(x&&typeof x==="object")Object.keys(x).slice(0,300).forEach(function(k){var v=x[k];if(typeof v==="string"&&/^data:image\/jpeg;base64,[A-Za-z0-9+\/=]+$/.test(v)&&v.length<=90000)o[idb(k)]=v});return Object.keys(o).length?o:undefined}
+function bExt(x){if(!x||typeof x!=="object"||Array.isArray(x))return undefined;try{var j=JSON.stringify(x);if(j.length>2000000){x=JSON.parse(j);x.log=[];j=JSON.stringify(x);if(j.length>4000000)return undefined}return JSON.parse(j)}catch(e){return undefined}}
+function bFoto(x){var o={};if(x&&typeof x==="object")Object.keys(x).slice(0,5000).forEach(function(k){var v=x[k];if(typeof v==="string"&&/^data:image\/jpeg;base64,[A-Za-z0-9+\/=]+$/.test(v)&&v.length<=90000)o[idb(k)]=v});return Object.keys(o).length?o:undefined}
 window.jcBersih=bersih;
 /* state <-> dokumen akun */
 function docsOf(s){
@@ -908,7 +931,7 @@ document.addEventListener("change",function(e){
  var t=e.target;
  if(!t||t.id!=="bkfile"||!t.files||!t.files[0])return;
  var f=t.files[0];
- if(f.size>5e6){info("File terlalu besar untuk cadangan ini.");t.value="";return}
+ if(f.size>5e7){info("File terlalu besar untuk cadangan ini.");t.value="";return}
  f.text().then(function(isi){
   var j=JSON.parse(isi);
   if(!j||j.app!=="jc-finansial"||!j.data)throw new Error("format");
@@ -1820,7 +1843,7 @@ function indikator(h,b){
  var avg=bl.length?sum(bl,function(v){return v})/bl.length:0;
  var dd=avg>0?(h.saldo+h.tab)/avg:null;
  L.push(["Dana darurat",dd==null?"-":(Math.round(dd*10)/10)+" bulan",dd==null?"Belum ada data":dd>=6?"Baik":dd>=3?"Cukup":"Perhatian","Kas dan Tabungan dibanding rata-rata pengeluaran bulanan (maksimal 3 bulan terakhir yang ada datanya). Patokan umum: 3 sampai 6 bulan."]);
- var kotor=Math.max(0,h.saldo)+h.tab+h.piu+h.aset+h.asetTx+h.krip+h.emasNilai;
+ var kotor=Math.max(0,h.saldo)+Math.max(0,h.kp)+h.kpW+h.tab+h.piu+h.aset+h.asetTx+h.krip+h.emasNilai;
  var ru=kotor>0?h.utang/kotor*100:(h.utang>0?100:null);
  L.push(["Rasio utang",ru==null?"-":Math.round(ru)+"%",ru==null?"Belum ada data":ru<=30?"Baik":ru<=50?"Cukup":"Perhatian","Utang dibanding total harta. Patokan umum: di bawah 30%."]);
  var lewat=KAT.filter(function(k){return k!=="Tabungan"&&(S.ang[k]||0)>0&&b.kat[k]>S.ang[k]*b.n});
@@ -1849,7 +1872,7 @@ function isiLaporanSemua(){
   '<p class="k" style="margin:10px 0 0">Penilaian ini hanya perkiraan sederhana dari catatan Anda, bukan nasihat keuangan profesional.</p></div>';
  o+='<div class="grid" style="margin-bottom:16px">'+stat("Pemasukan",rp(b.masuk),"pos")+stat("Pengeluaran",rp(b.keluar),"neg")+stat("Selisih (arus kas)",rp(b.masuk-b.keluar),b.masuk-b.keluar>=0?"pos":"neg")+stat("Setoran tabungan",rp(b.setor))+'</div>';
  o+='<div class="card" style="margin-bottom:16px"><h3>Posisi kekayaan saat ini</h3><div class="scroll"><table class="tbl">'+
-  [["Kas & Bank",h.saldo],["Tabungan",h.tab],["Piutang",h.piu],["Aset lain",h.aset+h.asetTx],["Aset crypto",h.krip],["Aset emas",h.emasNilai]].map(function(r){return '<tr><td>'+r[0]+'</td><td class="r">'+rp(r[1])+'</td></tr>'}).join("")+
+  [["Kas & Bank",h.saldo]].concat(h.kpAda?[["Kas Proyek tambang",h.kp]].concat(h.kpW?[["Modal bekerja di proyek berjalan",h.kpW]]:[]).concat(h.kpH?[["Laba milik investor belum dibayar",-h.kpH]]:[]):[]).concat([["Tabungan",h.tab],["Piutang",h.piu],["Aset lain",h.aset+h.asetTx],["Aset crypto",h.krip],["Aset emas",h.emasNilai]]).map(function(r){return '<tr><td>'+r[0]+'</td><td class="r">'+rp(r[1])+'</td></tr>'}).join("")+
   '<tr><td>Utang</td><td class="r neg">-'+rp(h.utang)+'</td></tr>'+(h.inv>0?'<tr><td>Dana investor (titipan)</td><td class="r neg">-'+rp(h.inv)+'</td></tr>':'')+'<tr><td><b>Kekayaan bersih</b></td><td class="r"><b>'+rp(h.nw)+'</b></td></tr></table></div></div>';
  o+='<div class="card" style="margin-bottom:16px"><h3>Tabungan, Piutang, dan Aset bulan ini</h3><div class="scroll"><table class="tbl"><tr><th></th><th class="r">Saldo awal (Neraca)</th><th class="r">Masuk/tambah</th><th class="r">Keluar/kurang</th><th class="r">Saldo kini</th></tr>'+
   '<tr><td>Tabungan</td><td class="r">'+rp(tabKat("tabungan"))+'</td><td class="r">'+rp(b.setor)+'</td><td class="r">'+rp(b.tarik)+'</td><td class="r"><b>'+rp(h.tab)+'</b></td></tr>'+
@@ -1934,7 +1957,7 @@ function susun(){
  var S_=[];
  S_.push({t:"Kondisi keuangan",ket:perh?perh+" hal perlu diperhatikan.":"Kondisi keuangan terlihat sehat.",cols:[{h:"Indikator"},{h:"Nilai",r:1},{h:"Status"},{h:"Keterangan"}],rows:ind.map(function(x){return [x[0],x[1],x[2],x[3]]})});
  S_.push({t:"Ringkasan bulan",cols:[{h:"Item"},{h:"Nominal",u:1}],rows:[["Pemasukan",b.masuk],["Pengeluaran",b.keluar],["Selisih (arus kas)",b.masuk-b.keluar],["Setoran tabungan",b.setor],["Penarikan tabungan",b.tarik],["Dipinjamkan (piutang)",b.pinjam],["Piutang diterima kembali",b.terima],["Pembelian aset",b.beli],["Penjualan aset",b.jual]].concat(b.invIn||b.invOut?[["Dana investor masuk (bukan pemasukan)",b.invIn],["Modal investor dikembalikan",b.invOut]]:[])});
- S_.push({t:"Posisi kekayaan saat ini",cols:[{h:"Pos"},{h:"Nilai",u:1}],rows:[["Kas & Bank",h.saldo],["Tabungan",h.tab],["Piutang",h.piu],["Aset lain",h.aset+h.asetTx],["Aset crypto",h.krip],["Aset emas",h.emasNilai],["Utang",-h.utang]].concat(h.inv>0?[["Dana investor (titipan)",-h.inv]]:[]).concat([["Kekayaan bersih",h.nw]])});
+ S_.push({t:"Posisi kekayaan saat ini",cols:[{h:"Pos"},{h:"Nilai",u:1}],rows:[["Kas & Bank",h.saldo]].concat(h.kpAda?[["Kas Proyek tambang",h.kp]].concat(h.kpW?[["Modal bekerja di proyek berjalan",h.kpW]]:[]).concat(h.kpH?[["Laba milik investor belum dibayar",-h.kpH]]:[]):[]).concat([["Tabungan",h.tab],["Piutang",h.piu],["Aset lain",h.aset+h.asetTx],["Aset crypto",h.krip],["Aset emas",h.emasNilai],["Utang",-h.utang]]).concat(h.inv>0?[["Dana investor (titipan)",-h.inv]]:[]).concat([["Kekayaan bersih",h.nw]])});
  S_.push({t:"Tabungan, Piutang, dan Aset",cols:[{h:"Pos"},{h:"Saldo awal (Neraca)",u:1},{h:"Masuk / tambah",u:1},{h:"Keluar / kurang",u:1},{h:"Saldo kini",u:1}],rows:[["Tabungan",awal("tabungan"),b.setor,b.tarik,h.tab],["Piutang",awal("piutang"),b.pinjam,b.terima,h.piu],["Aset (neraca + transaksi)",h.aset,b.beli,b.jual,h.aset+h.asetTx]]});
   var tm=ringkasTambang(b.t.filter(function(x){return x.usaha==="tambang"}));
  S_.push({t:"Usaha Tambang",cols:[{h:"Item"},{h:"Nominal",u:1}],rows:[["Modal pengolahan",tm.modal],["Hasil pengolahan",tm.hasil],["Laba / rugi usaha",tm.laba],["Aset tambang dibeli",tm.aset],["Biaya perawatan",tm.rawat]]});
@@ -1953,7 +1976,7 @@ function susun(){
   return [k+(tb?" (target)":""),bt,u,bt-u,tb?(u>=bt&&bt>0?"Target tercapai":"Berjalan"):bt>0?(u>bt?"Perhatian":"Baik"):"Tanpa batas"]})});
  var tt=b.t.slice().sort(function(a,c){return a.tgl.localeCompare(c.tgl)});
  S_.push({t:"Daftar transaksi",cols:[{h:"Tanggal"},{h:"Jenis"},{h:"Kategori"},{h:"Catatan"},{h:"Nominal",u:1}],rows:tt.slice(0,2000).map(function(x){return [x.tgl,x.tipe==="in"?"Pemasukan":"Pengeluaran",x.kat,String(x.cat||"")+labelProyek(x.id),x.tipe==="in"?x.nom:-x.nom]}),trx:1});
-  var poin=[{t:"Kekayaan bersih: "+rp(h.nw)+" (kas "+rp(h.saldo)+", tabungan "+rp(h.tab)+", aset "+rp(h.aset+h.asetTx)+", piutang "+rp(h.piu)+", crypto "+rp(h.krip)+", emas "+rp(h.emasNilai)+", utang "+rp(h.utang)+(h.inv>0?", dana investor "+rp(h.inv):"")+")."},
+  var poin=[{t:"Kekayaan bersih: "+rp(h.nw)+" (kas "+rp(h.saldo)+(h.kpAda?", kas proyek "+rp(h.kp):"")+", tabungan "+rp(h.tab)+", aset "+rp(h.aset+h.asetTx)+", piutang "+rp(h.piu)+", crypto "+rp(h.krip)+", emas "+rp(h.emasNilai)+", utang "+rp(h.utang)+(h.inv>0?", dana investor "+rp(h.inv):"")+")."},
   {t:"Periode ini: pemasukan "+rp(b.masuk)+", pengeluaran "+rp(b.keluar)+", selisih "+rp(b.masuk-b.keluar)+"."}];
  ind.forEach(function(x){if(x[2]==="Perhatian")poin.push({m:1,t:x[0]+": "+x[1]+". "+x[3]})});
  if(b.setor||b.tarik)poin.push({t:"Tabungan: setoran "+rp(b.setor)+", penarikan "+rp(b.tarik)+"."});
@@ -2626,7 +2649,7 @@ function kartuD(h){
  try{(window.jcNotifPx?window.jcNotifPx():[]).forEach(function(a){add(a.lvl,a.j,a.k,a.t)})}catch(e){}
  try{(window.jcNotifAngTm?window.jcNotifAngTm():[]).forEach(function(a){add(a.lvl,a.j,a.k,a.t)})}catch(e){}
  if(lw.length)add(2,lw.length+" anggaran terlewati",lw.join(", ")+". Buka Anggaran Bulanan untuk rinciannya.",lw.length+" pos");
- var aset=h.saldo+h.aset+h.asetTx+h.krip+h.emasNilai+h.tab+h.piu;
+ var aset=h.saldo+h.kp+h.kpW+h.aset+h.asetTx+h.krip+h.emasNilai+h.tab+h.piu;
  if(h.utang>0){var r=pct(h.utang,aset);add(r>50?2:r>30?1:0,"Utang "+rp(h.utang),"Setara "+r+"% dari total harta "+rp(aset)+".",r+"%")}
  if(h.kripModal>0){var pl=h.krip-h.kripModal,pp=pct(Math.abs(pl),h.kripModal);add(pl<0&&pp>=10?1:0,"Crypto "+(pl>=0?"untung ":"rugi ")+rp(Math.abs(pl)),"Modal "+rp(h.kripModal)+", nilai sekarang "+rp(h.krip)+" ("+(pl>=0?"+":"-")+pp+"%).",(pl>=0?"+":"-")+pp+"%")}
  if(h.laba<0)add(1,"Usaha tambang rugi","Laba/rugi usaha "+rp(h.laba)+". Buka Usaha Tambang untuk melihat penyebabnya.","Rugi "+rp(-h.laba));
@@ -3354,11 +3377,10 @@ function simpanSnap(alasan){
  try{
   var c=JSON.parse(JSON.stringify(S));delete c.foto;if(c.ext)c.ext.log=[];
   var a=snaps();a.unshift({t:nowIso(),why:alasan,n:{tx:(S.tx||[]).length,neraca:(S.neraca||[]).length,kripto:(S.kripto||[]).length},s:JSON.stringify(c)});
-  while(a.length>7)a.pop();
-  localStorage.setItem(SNAP,JSON.stringify(a));
- }catch(e){try{var b=snaps();b.length=Math.min(b.length,3);localStorage.setItem(SNAP,JSON.stringify(b))}catch(x){}}
+  jcSnapTulis(a);
+ }catch(e){}
 }
-function snapHariIni(){var a=snaps(),h=tgl(0);if(!a.length||String(a[0].t).slice(0,10)!==h||false){if(!a.some(function(x){return String(x.t).slice(0,10)===h&&x.why==="otomatis"}))simpanSnap("otomatis")}}
+function snapHariIni(){var a=snaps(),h=tgl(0);if(!a.length||tglLokal(new Date(a[0].t))!==h){if(!a.some(function(x){return tglLokal(new Date(x.t))===h&&x.why==="otomatis"}))simpanSnap("otomatis")}}
 var saveAsli=window.save;
 window.save=function(){try{diff()}catch(e){}var r=saveAsli.apply(this,arguments);try{snapHariIni()}catch(e){}return r};
 var drawAsli=window.draw;
@@ -3386,7 +3408,7 @@ V.alat=function(h){
  '<p class="k" style="margin:12px 0 6px">Ukuran huruf</p>'+seg("huruf",[[90,"Kecil"],[100,"Normal"],[115,"Besar"],[130,"Sangat besar"]],s.huruf||100)+'</div>'+
  '<div class="card"><h3>🏢 Identitas laporan</h3><form id="usahaForm" class="form" style="display:grid;gap:8px"><label>Nama usaha<input name="usaha" maxlength="80" value="'+esc(s.usaha||"")+'" placeholder="Contoh: CV Jugrel Mining"></label><label>Kontak atau alamat<input name="kontak" maxlength="120" value="'+esc(s.kontak||"")+'" placeholder="Alamat atau nomor telepon"></label><div class="bgrp c"><button class="btn sm" type="submit">Simpan</button></div></form><p class="k" style="margin:8px 0 0">Tampil sebagai kop di semua Laporan yang dicetak atau diunduh (Cetak, PDF, Word, PowerPoint, Excel, HTML).</p><p id="usahaMsg" class="k pos" role="status" style="margin:6px 0 0"></p></div>'+
  '</div>'+
- '<div class="card" style="margin-top:14px"><h3>🕘 Versi cadangan di perangkat ini</h3><p class="k" style="margin:0 0 10px">Salinan otomatis tiap hari (maksimal 7). Memulihkan versi akan mengganti data sekarang, tetapi salinan data sekarang disimpan dulu.</p><div class="bgrp c" style="margin-bottom:10px"><button class="btn sm" data-snap="baru">Simpan versi sekarang</button></div>'+
+ '<div class="card" style="margin-top:14px"><h3>🕘 Versi cadangan di perangkat ini</h3><p class="k" style="margin:0 0 10px">Salinan otomatis tiap hari (maksimal 7, yang paling lama dilepas lebih dulu bila penyimpanan HP mulai penuh). Memulihkan versi akan mengganti data sekarang, tetapi salinan data sekarang disimpan dulu.</p><div class="bgrp c" style="margin-bottom:10px"><button class="btn sm" data-snap="baru">Simpan versi sekarang</button></div>'+
  (a.length?'<div class="scroll"><table class="tbl"><tr><th>Waktu</th><th>Jenis</th><th class="r">Isi</th><th></th></tr>'+a.map(function(x,i){return '<tr><td>'+esc(fmtT(x.t))+'</td><td>'+esc(x.why||"")+'</td><td class="r">'+x.n.tx+' transaksi, '+x.n.neraca+' neraca, '+x.n.kripto+' crypto</td><td class="r"><button class="btn line sm" data-snap="pulih:'+i+'">Pulihkan</button></td></tr>'}).join("")+'</table></div>':empty("Belum ada versi tersimpan."))+'<p id="snapMsg" class="k" role="status" style="margin:8px 0 0"></p></div>'+
  '<div class="card" style="margin-top:14px"><h3>📜 Riwayat perubahan</h3>'+(e.log.length?'<div class="scroll"><table class="tbl"><tr><th>Waktu</th><th>Perubahan</th></tr>'+e.log.slice(0,50).map(function(x){return '<tr><td>'+esc(fmtT(x.t))+'</td><td>'+esc(x.a)+'</td></tr>'}).join("")+'</table></div><div class="bgrp c" style="margin-top:10px"><button class="btn line sm" data-log="hapus">Hapus riwayat</button></div>':empty("Belum ada perubahan tercatat sejak fitur ini aktif."))+'</div>';
 };
@@ -3674,7 +3696,7 @@ V.kripto=function(h){return pasang(krip0(h),kartuAlarm("kripto"))};
 
 /* ---------- Dashboard: komposisi, grafik kekayaan, ringkas ---------- */
 function donut(h){
- var it=[["Kas",h.saldo],["Aset",h.aset+h.asetTx],["Emas",h.emasNilai],["Crypto",h.krip],["Tabungan",h.tab],["Piutang",h.piu]].filter(function(x){return x[1]>0});
+ var it=[["Kas",h.saldo],["Kas Proyek",h.kp],["Modal bekerja di proyek",h.kpW],["Aset",h.aset+h.asetTx],["Emas",h.emasNilai],["Crypto",h.krip],["Tabungan",h.tab],["Piutang",h.piu]].filter(function(x){return x[1]>0});
  var tot=it.reduce(function(s,x){return s+x[1]},0);
  if(!tot)return '<p class="k">Belum ada aset untuk digambarkan.</p>';
  var off=0,seg=it.map(function(x,i){var p=x[1]/tot*100,c='<circle r="15.9155" cx="21" cy="21" fill="none" stroke="'+WARNA[i%6]+'" stroke-width="7" stroke-dasharray="'+P(p)+' '+P(100-p)+'" stroke-dashoffset="'+P(25-off)+'"/>';off+=p;return c}).join("");
@@ -3848,7 +3870,7 @@ var nt={msg:""};
 function kecil(file){
  function olah(img,w,h){var ukr=[900,720,560,440,340],qs=[.78,.66,.55,.45,.35],d="";
   for(var a=0;a<ukr.length;a++){var m=ukr[a],k=Math.min(1,m/Math.max(w,h)),c=document.createElement("canvas");c.width=Math.max(1,Math.round(w*k));c.height=Math.max(1,Math.round(h*k));var g=c.getContext("2d");g.fillStyle="#fff";g.fillRect(0,0,c.width,c.height);g.drawImage(img,0,0,c.width,c.height);
-   for(var b=0;b<qs.length;b++){d=c.toDataURL("image/jpeg",qs[b]);if(d.length<=110000)return d}}
+   for(var b=0;b<qs.length;b++){d=c.toDataURL("image/jpeg",qs[b]);if(d.length<=(window.jcPakai&&jcPakai()>=45?60000:110000))return d}}
   throw new Error("besar")}
  function lewatBitmap(){if(!window.createImageBitmap)return Promise.reject(new Error("baca"));
   return createImageBitmap(file,{resizeWidth:1400,resizeQuality:"medium"}).catch(function(){return createImageBitmap(file)}).then(function(bm){var d=olah(bm,bm.width,bm.height);try{bm.close()}catch(e){}return d})}
@@ -3867,7 +3889,7 @@ function kartuNota(){
 async function ambil(inp){
  var file=inp.files&&inp.files[0];inp.value="";if(!file)return;
  var id=(document.getElementById("ntTx")||{}).value;if(!id)return;
- try{var d=await kecil(file);S.foto=S.foto||{};S.foto[id]=d;nt.msg="Foto nota tersimpan.";save();draw()}catch(e){nt.msg="Foto tidak bisa dipakai. Coba foto lain.";draw()}
+ try{var d=await kecil(file);if(jcPakai(d.length)>=90){nt.msg="Penyimpanan HP hampir penuh, foto tidak ditambahkan. Hapus beberapa foto lama dulu.";draw();return}S.foto=S.foto||{};S.foto[id]=d;nt.msg="Foto nota tersimpan.";save();draw()}catch(e){nt.msg="Foto tidak bisa dipakai. Coba foto lain.";draw()}
 }
 document.addEventListener("change",function(ev){var t=ev.target;if(t&&(t.id==="ntK"||t.id==="ntG"))ambil(t)});
 document.addEventListener("click",function(ev){
@@ -3922,8 +3944,8 @@ document.addEventListener("submit",function(ev){
  if(!(n>0)||!/^\d{4}-\d{2}-\d{2}$/.test(d.tgl)||!fk.img){fk.msg="Isi nominal dan tanggal dengan benar.";draw();return}
  var id=uid();
  S.tx.push({id:id,tgl:d.tgl,tipe:d.tipe==="in"?"in":"out",kat:String(d.kat).slice(0,40),nom:n,cat:String(d.cat||"").trim().slice(0,120)});
- S.foto=S.foto||{};S.foto[id]=fk.img;
- fk={img:"",msg:"Transaksi dan foto tersimpan.",isi:null};save();draw();
+ var muatF=jcPakai(fk.img.length)<90;if(muatF){S.foto=S.foto||{};S.foto[id]=fk.img}
+ fk={img:"",msg:muatF?"Transaksi dan foto tersimpan.":"Transaksi tersimpan TANPA foto, karena penyimpanan HP hampir penuh. Hapus beberapa foto lama dulu.",isi:null};save();draw();
 },true);
 document.addEventListener("click",function(ev){
  var b=ev.target.closest&&ev.target.closest("[data-fk]");if(!b)return;
@@ -4137,10 +4159,13 @@ function kartuSehat(){
   baris("Sinkron server",sy?(c.dirty?"Menunggu kirim":(c.pushed?"Tersinkron "+esc(tglId(c.pushed)):"Belum pernah")):"Belum diatur",sy&&!c.dirty&&c.pushed?"pos":"")+
   baris("Enkripsi",enc?"Aktif":"Mati",enc?"pos":"neg")+
   baris("Jumlah transaksi",String((S.tx||[]).length))+
+  baris("Foto tersimpan",String(Object.keys(S.foto||{}).length))+
+  (function(){var p=jcPakai();return baris("Penyimpanan HP terpakai",p+"%"+(p>=75?" · hampir penuh":""),p>=75?"neg":"pos")})()+
   '<div class="bgrp" style="margin-top:10px"><button class="btn sm" type="button" data-enc="cad">⬇ Unduh cadangan</button>'+(enc?'<button class="btn line sm" type="button" data-drv="1">📤 Bagikan ke Drive</button>':'')+(sy&&enc?'<button class="btn line sm" type="button" data-sync="kirim">☁ Kirim ke server</button>':'')+'</div><p class="k" id="sehatMsg" role="status" style="margin:8px 0 0">'+(usia!=null&&usia>batasCad()?'Sudah lebih dari '+batasCad()+' hari. Disarankan mengunduh cadangan.':'')+'</p>'+
   '<div style="margin-top:10px;display:flex;gap:8px;align-items:center;flex-wrap:wrap"><button class="btn line sm" type="button" data-uji="buka">🔍 Uji cadangan</button><label class="k" style="margin:0">Ingatkan tiap <select data-cadhari="1" style="font:inherit;padding:2px 4px">'+[3,7,14,30].map(function(n){return '<option value="'+n+'"'+(n===batasCad()?' selected':'')+'>'+n+' hari</option>'}).join("")+'</select></label></div><div id="ujiPanel" hidden style="margin-top:10px;padding:10px;border:1px dashed var(--line);border-radius:10px"><p class="k" style="margin:0 0 8px">Pilih file cadangan (.jcx, .jcx.txt, atau .json). Aplikasi hanya memeriksa isinya, <b>data Anda tidak diubah</b>.</p><label class="btn line sm" style="cursor:pointer;display:inline-block">Pilih file<input id="ujiFile" type="file" accept=".jcx,.json,.txt,text/plain,application/json" style="position:absolute;opacity:0;width:1px;height:1px"></label> <span id="ujiNama" class="k"></span><div style="margin-top:8px"><input id="ujiPw" type="password" placeholder="Kata sandi enkripsi (untuk .jcx)" autocomplete="off" style="width:100%;max-width:300px;font:inherit;padding:8px;border-radius:8px;border:1px solid var(--line)"></div><div style="margin-top:8px"><button class="btn sm" type="button" data-uji="go">Periksa</button></div><p id="ujiHasil" class="k" role="status" style="margin:8px 0 0"></p></div></div>'
 }
 window.jcKartuSehat=function(){return kartuSehat()};
+var mPakai=V.menu;V.menu=function(h){var s=mPakai(h),p=0;try{p=jcPakai()}catch(e){}return p<75?s:s+'<div class="card" id="penuhKartu" role="alert" style="margin-top:14px"><h3>⚠️ Penyimpanan HP '+p+'% terpakai</h3><p class="k" style="margin:0">Unduh cadangan, lalu hapus foto nota lama yang tidak diperlukan. Catatan transaksi tidak perlu dihapus.</p></div>'};
 document.addEventListener("click",function(ev){
  var d=ev.target.closest&&ev.target.closest("[data-drv]");if(!d)return;
  var t=null;try{t=window.JCENC&&JCENC.cadangan&&JCENC.cadangan()}catch(e){}
@@ -4454,7 +4479,7 @@ function ambilUI(){
   throw e
  }).then(function(d){if(d){bar('<b>Berhasil.</b> Memuat ulang… (masukkan kata sandi lagi)');setTimeout(function(){location.reload()},900)}}).catch(function(e){bar('<b>Gagal:</b> '+(e&&e.message==="butuh sandi"?"kata sandi salah":(e&&e.message||"kesalahan"))+tombol("nanti","Tutup"))})
 }
-function snapSebelum(why){try{var o=stLokal();if(!o)return;var c=JSON.parse(JSON.stringify(o));delete c.foto;if(c.ext)c.ext.log=[];var a=[];try{a=JSON.parse(localStorage.getItem("jc_snap")||"[]")}catch(e){}a.unshift({t:new Date().toISOString(),why:why,n:{tx:(o.tx||[]).length,neraca:(o.neraca||[]).length,kripto:(o.kripto||[]).length},s:JSON.stringify(c)});while(a.length>7)a.pop();localStorage.setItem("jc_snap",JSON.stringify(a))}catch(e){}}
+function snapSebelum(why){try{var o=stLokal();if(!o)return;var c=JSON.parse(JSON.stringify(o));delete c.foto;if(c.ext)c.ext.log=[];var a=[];try{a=JSON.parse(localStorage.getItem("jc_snap")||"[]")}catch(e){}a.unshift({t:new Date().toISOString(),why:why,n:{tx:(o.tx||[]).length,neraca:(o.neraca||[]).length,kripto:(o.kripto||[]).length},s:JSON.stringify(c)});jcSnapTulis(a)}catch(e){}}
 function ringkasGabung(i){var p=[];if(i.tambahServer)p.push(i.tambahServer+" dari perangkat lain");if(i.tambahLokal)p.push(i.tambahLokal+" dari perangkat ini");if(i.diambilServer)p.push(i.diambilServer+" perubahan terbaru dari server");if(i.hapusDariServer+i.hapusDiSini)p.push((i.hapusDariServer+i.hapusDiSini)+" hapusan");if(i.konflik)p.push(i.konflik+" catatan diubah di dua tempat (dipakai versi perangkat ini)");return p.length?p.join(", "):"tidak ada perbedaan"}
 function gabungUI(){
  var c=cfg();if(!siap(c)||!JCENC.aktif()||sedang)return;
@@ -4552,7 +4577,7 @@ function cek(t){
  if(!kode)return{err:"Kode kosong."};
  if(kode.length>200000)return{err:"Kode terlalu besar."};
  try{new Function("JCP",kode)}catch(e){return{err:"Kode rusak (salah tulis), tidak dipasang: "+e.message}}
- return{p:{id:m.id,judul:m.judul,ringkas:m.ringkasan||"",kode:kode,aktif:true,tgl:new Date().toISOString().slice(0,10)}};
+ return{p:{id:m.id,judul:m.judul,ringkas:m.ringkasan||"",kode:kode,aktif:true,tgl:tgl(0)}};
 }
 var tunda=null,KF="jc_patch_feed";
 function feed(){try{return localStorage.getItem(KF)||""}catch(e){return""}}
@@ -4567,7 +4592,7 @@ function ambil(manual){
    if(!p||!/^[a-z0-9-]{3,40}$/.test(p.id||"")||!p.judul||typeof p.kode!=="string"||!p.kode||p.kode.length>200000)return;
    try{new Function("JCP",p.kode)}catch(e){return}
    ada[p.id]=1;var h=hs(p.kode),x=a.filter(function(y){return y.id===p.id})[0];
-   if(!x){a.push({id:p.id,judul:p.judul,ringkas:p.ringkasan||"",kode:p.kode,aktif:p.aktif!==false,tgl:new Date().toISOString().slice(0,10),auto:1,h:h});ubah=true}
+   if(!x){a.push({id:p.id,judul:p.judul,ringkas:p.ringkasan||"",kode:p.kode,aktif:p.aktif!==false,tgl:tgl(0),auto:1,h:h});ubah=true}
    else if(x.auto&&x.h!==h){x.judul=p.judul;x.ringkas=p.ringkasan||"";x.kode=p.kode;x.h=h;x.aktif=p.aktif!==false;x.bad=false;ubah=true}
   });
   var b=a.filter(function(y){return !y.auto||ada[y.id]});if(b.length!==a.length){a=b;ubah=true}
@@ -4797,8 +4822,8 @@ document.addEventListener("submit",function(ev){
  if(L.length>=MAXLOG){setIns("Sudah "+MAXLOG+" catatan. Hapus yang lama dulu, atau unduh CSV lalu hapus.");return}
  var x={id:uid(),tgl:/^\d{4}-\d{2}-\d{2}$/.test(d.tgl)?d.tgl:tgl(0),px:d.px||"",ok:k3l().map(function(_,i){return d["ok"+i]!==undefined}),temuan:String(d.temuan||"").trim().slice(0,200),tindak:String(d.tindak||"").trim().slice(0,200),pj:String(d.pj||"").trim().slice(0,40),sel:false};
  L.push(x);
- if(ins.foto){S.foto=S.foto||{};S.foto["k3"+x.id]=ins.foto}
- ins.foto="";ins.buka=false;ins.msg="✓ Inspeksi tersimpan.";save();draw()
+ var k3Penuh=ins.foto&&jcPakai(ins.foto.length)>=90;if(ins.foto&&!k3Penuh){S.foto=S.foto||{};S.foto["k3"+x.id]=ins.foto}
+ ins.foto="";ins.buka=false;ins.msg=k3Penuh?"✓ Inspeksi tersimpan TANPA foto, karena penyimpanan HP hampir penuh. Hapus beberapa foto lama dulu.":"✓ Inspeksi tersimpan.";save();draw()
 },true);
 /* ---------- Laporan per proyek ---------- */
 var TJN={modal:"Modal pengolahan",biaya:"Biaya",rawat:"Perawatan",hasil:"Hasil pengolahan",aset:"Aset tambang"};
@@ -5891,7 +5916,7 @@ function kartu(){
   return '<div class="row" style="display:block;padding:10px 0;border-top:1px solid var(--line)"><div><b>'+JUDUL[k.jenis]+'</b> · '+k.g.length+' catatan</div>'+k.g.map(function(x,i){return baris(x,i,k.jenis==="sama"&&i===0)}).join("")+'<div style="margin-top:6px"><button type="button" class="btn line sm" data-cg="ok" data-k="'+h(gk(k.g))+'">Bukan ganda, abaikan</button></div></div>';
  }).join("")+'<p id="cgMsg" class="k" role="status" style="margin:8px 0 0"></p></div>';
 }
-function snap(why){try{var c=JSON.parse(JSON.stringify(S));delete c.foto;if(c.ext)c.ext.log=[];var a=[];try{a=JSON.parse(localStorage.getItem("jc_snap")||"[]")}catch(e){}a.unshift({t:new Date().toISOString(),why:why,n:{tx:(S.tx||[]).length,neraca:(S.neraca||[]).length,kripto:(S.kripto||[]).length},s:JSON.stringify(c)});while(a.length>7)a.pop();localStorage.setItem("jc_snap",JSON.stringify(a))}catch(e){}}
+function snap(why){try{var c=JSON.parse(JSON.stringify(S));delete c.foto;if(c.ext)c.ext.log=[];var a=[];try{a=JSON.parse(localStorage.getItem("jc_snap")||"[]")}catch(e){}a.unshift({t:new Date().toISOString(),why:why,n:{tx:(S.tx||[]).length,neraca:(S.neraca||[]).length,kripto:(S.kripto||[]).length},s:JSON.stringify(c)});jcSnapTulis(a)}catch(e){}}
 var tv=V.transaksi;
 V.transaksi=function(x){var out=tv(x);try{var k=kartu(),r=out.replace(/(<div class="top">[\s\S]*?<\/a><\/div>)/,function(m){return m+k});return r===out?out+k:r}catch(er){return out}};
 document.addEventListener("click",function(ev){
@@ -6401,8 +6426,8 @@ V.profile=function(h){var r=p0(h);return /<\/div>\s*$/.test(r)?r.replace(/<\/div
 (function(){
 "use strict";
 var KD="Dana Investor",KB="Bagi Hasil Investor",JN={masuk:"Dana masuk",balik:"Pengembalian modal",bagi:"Bayar bagi hasil",sesuai:"Penyesuaian musyawarah (tanpa uang)"};
-var ui={msg:"",ok:"",izin:"",buka:false,isi:{}};
-function E(){var e=window.EX();if(!Array.isArray(e.inv))e.inv=[];if(!e.invm||typeof e.invm!=="object")e.invm={};if(!Array.isArray(e.invAdj))e.invAdj=[];return e}
+var ui={kpx:"",kmsg:"",kok:"",kizin:"",kisi:null,msg:"",ok:"",izin:"",buka:false,isi:{},baru:{}};
+function E(){var e=window.EX();if(!e.kp||typeof e.kp!=="object")e.kp={};if(!Array.isArray(e.kpm))e.kpm=[];if(!Array.isArray(e.inv))e.inv=[];if(!e.invm||typeof e.invm!=="object")e.invm={};if(!Array.isArray(e.invAdj))e.invAdj=[];return e}
 function g2(n){return String(Math.round(n*100)/100).replace(".",",")}
 function jml(l,f){return l.reduce(function(s,x){return s+f(x)},0)}
 function px(id){return (E().proyek||[]).filter(function(p){return p.id===id})[0]}
@@ -6414,10 +6439,17 @@ function mutasi(){var e=E(),l=[];
  e.invAdj.forEach(function(a){l.push({id:a.id,i:a.i,j:"sesuai",tgl:a.tgl,nom:+a.nom||0,cat:a.cat||"",adj:1})});
  return l.sort(function(a,b){return b.tgl.localeCompare(a.tgl)})}
 function proyekAngka(id){var e=E(),t=S.tx.filter(function(x){return x.usaha==="tambang"&&e.px[x.id]===id}),s=function(j){return jml(t.filter(function(x){return x.tj===j}),function(x){return +x.nom||0})},b=s("modal")+s("biaya")+s("rawat"),as=jml(t.filter(function(x){return x.tj==="aset"}),function(x){return x.tipe==="out"?x.nom:-x.nom}),h=s("hasil");return{biaya:b,aset:as,hasil:h,laba:h-b}}
+/* cara bagi per proyek: sepakat (persen kesepakatan), modal (menurut besar modal), kelola (upah kelola dulu, sisanya menurut modal) */
+function aktif(id){var k=E().kp[id];return !!(k&&k.on&&px(id))}
+function cara(id){var k=E().kp[id];return aktif(id)&&(k.mode==="modal"||k.mode==="kelola")?k.mode:"sepakat"}
+function kelola(id){var k=E().kp[id],n=k&&k.kelola!=null?+k.kelola:20;return Math.max(0,Math.min(100,n||0))}
+function kpm(id,j){return jml(E().kpm.filter(function(m){return m.px===id&&m.j===j}),function(m){return +m.nom||0})}
+function modalInv(id,mu){var ids=E().inv.filter(function(v){return v.px===id}).map(function(v){return v.id});return jml((mu||mutasi()).filter(function(m){return m.j==="masuk"&&ids.indexOf(m.i)>=0}),function(m){return m.nom})}
+function persenOto(id,masuk,mu,md){var t=modalInv(id,mu)+kpm(id,"setor");return t>0?masuk/t*(100-((md||cara(id))==="kelola"?kelola(id):0)):0}
 /* satu baris per investor per proyek */
 function hitungInv(v,mu){
- var l=(mu||mutasi()).filter(function(m){return m.i===v.id}),s=function(j){return jml(l.filter(function(m){return m.j===j}),function(m){return m.nom})},o={v:v,masuk:s("masuk"),balik:s("balik"),bagi:s("bagi"),adj:s("sesuai"),n:l.length,p:proyekAngka(v.px),st:stat0(v.px)};
- o.sisa=o.masuk-o.balik-o.adj;o.persen=+v.persen||0;
+ var l=(mu||mutasi()).filter(function(m){return m.i===v.id}),s=function(j){return jml(l.filter(function(m){return m.j===j}),function(m){return m.nom})},o={v:v,masuk:s("masuk"),balik:s("balik"),bagi:s("bagi"),adj:s("sesuai"),n:l.length,p:proyekAngka(v.px),st:stat0(v.px),awal:l.filter(function(m){return m.j==="masuk"}).map(function(m){return m.tgl}).sort()[0]||""};
+ o.sisa=o.masuk-o.balik-o.adj;o.oto=cara(v.px)!=="sepakat";o.persen=o.oto?persenOto(v.px,o.masuk,mu):+v.persen||0;
  o.sepakat=v.atur!=="nanti"&&o.persen>0;
  o.hak=o.sepakat&&o.p.laba>0?Math.round(o.p.laba*o.persen/100):null;
  if(o.p.laba<0&&o.p.hasil>0)o.ket="Rugi "+rp(-o.p.laba)+", dimusyawarahkan";
@@ -6430,7 +6462,8 @@ function atur(v){return v.atur==="nanti"?"Dibicarakan nanti":"Modal kembali dulu
 
 /* bagi hasil bersih: laba proyek x persen investor; sisanya bagian pengelola */
 function pratinjau(v,ps){
- var o=hitungInv(v),n=esc(nmPx(v));
+ var o=hitungInv(v),n=esc(nmPx(v));if(o.oto)ps=o.persen;
+ if(o.oto&&!(ps>0))return "Persen "+n+" dihitung otomatis dari besar modal setelah dananya dicatat.";
  if(!(ps>0))return "Isi persen bagi hasil supaya bagian investor dihitung otomatis.";
  if(v.atur==="nanti")return "Aturan investor ini masih <b>Dibicarakan nanti</b>. Ubah di Daftar investor supaya bagi hasil dihitung.";
  if(o.p.laba<=0)return "Laba bersih "+n+" belum ada ("+rp(o.p.laba)+"). Bagian "+g2(ps)+"% dihitung otomatis setelah ada laba.";
@@ -6446,12 +6479,15 @@ function kartuBagi(){
   (p.laba<0?'<p class="k" style="margin:4px 0 0">'+(p.st==="Berproses"?"Belum ada laba untuk dibagi.":"Proyek rugi. Penyelesaiannya dimusyawarahkan bersama investor.")+'</p>':
   p.l.map(function(x){return '<div style="display:flex;justify-content:space-between;gap:12px;padding:4px 0"><span>'+esc(x.v.nama)+(x.sepakat?" ("+g2(x.persen)+"%)":"")+'<br><span class="k">'+(x.sepakat?"Sudah dibayar "+rp(x.bagi)+" · sisa "+rp(Math.max(0,(x.hak||0)-x.bagi)):"Belum disepakati")+'</span></span><b style="white-space:nowrap">'+(x.sepakat?rp(x.hak||0):"-")+'</b></div>'}).join("")+
   '<div style="display:flex;justify-content:space-between;gap:12px;padding:8px 10px;margin-top:4px;border-radius:10px;background:rgba(212,160,23,.12)"><b>Bagian Anda'+(p.per<=100?" ("+g2(100-p.per)+"%)":"")+'</b><b class="'+(p.anda>=0?"pos":"neg")+'" style="white-space:nowrap">'+rp(p.anda)+'</b></div>')+'</div>'}).join("")+'</div>'}
+function tglPanjang(t){return /^\d{4}-\d{2}-\d{2}$/.test(t||"")?new Date(t+"T12:00:00").toLocaleDateString("id-ID",{day:"numeric",month:"long",year:"numeric"}):"-"}
+function eja(n,t){return n>0?"Akan dicatat: dana masuk <b>"+rp(Math.round(n))+"</b> pada <b>"+esc(tglPanjang(t))+"</b>.":"Kosongkan Total dana kalau uangnya belum diterima atau sudah pernah dicatat."}
+function tglInv(o){return o.awal||o.v.tgl||""}
 /* ---------- kartu ---------- */
 function kartuDana(){
- var e=E(),ps=e.proyek||[],iv=e.inv,I=ui.isi;
+ var e=E(),ps=e.proyek||[],iv=e.inv,I=ui.isi,B=ui.baru;
  var o='<div class="card" id="danaInv" style="margin-top:16px;min-width:0"><h3>🤝 Dana Investasi Proyek</h3><p class="k" style="margin:0 0 10px">Modal dari investor dicatat sebagai titipan: Saldo kas bertambah, tetapi tidak dihitung sebagai pemasukan, laba, atau modal pengolahan. Belanja proyek tetap dicatat di Modal pengolahan.</p>';
  if(!ps.length)return o+'<p class="k" style="margin:0"><b>Buat dulu nama proyeknya</b> di kartu Proyek / lokasi, lalu tambahkan investornya di sini.</p></div>';
- o+='<details'+(ui.buka||!iv.length?" open":"")+' id="invBaru" style="margin-bottom:12px"><summary style="cursor:pointer;font-weight:700">➕ Tambah investor</summary><form class="form" id="invForm" style="margin-top:10px"><label>Nama investor<input name="nama" required maxlength="40" placeholder="Contoh: Budi"></label><label>Proyek yang dibiayai<select name="px">'+ps.map(function(p){return '<option value="'+esc(p.id)+'">'+esc(p.nama)+'</option>'}).join("")+'</select></label><label>Bagi hasil investor (% dari laba)<input name="persen" type="number" min="0" max="100" step="any" value="50"></label><label>Aturan bagi hasil<select name="atur"><option value="dulu">Modal kembali dulu, laba dibagi</option><option value="nanti">Dibicarakan nanti</option></select></label><button class="btn">Simpan investor</button></form></details>';
+ o+='<details'+(ui.buka||!iv.length||B.nama?" open":"")+' id="invBaru" style="margin-bottom:12px"><summary style="cursor:pointer;font-weight:700">➕ Tambah investor</summary><form class="form" id="invForm" style="margin-top:10px"><label>Nama investor<input name="nama" required maxlength="40" value="'+esc(B.nama||"")+'" placeholder="Contoh: Budi"></label><label>Proyek yang dibiayai<select name="px">'+ps.map(function(p){return '<option value="'+esc(p.id)+'"'+(B.px===p.id?" selected":"")+'>'+esc(p.nama)+'</option>'}).join("")+'</select></label><label>Tanggal dana masuk<input name="tgl" type="date" required value="'+esc(B.tgl||tgl(0))+'"></label><label>Total dana (Rp)<input name="nom" type="number" min="0" step="1" inputmode="numeric" value="'+esc(B.nom||"")+'" placeholder="Contoh: 50000000"></label><label>Bagi hasil investor (% dari laba)<input name="persen" type="number" min="0" max="100" step="any" value="'+esc(B.persen!=null?B.persen:50)+'"></label><label>Aturan bagi hasil<select name="atur"><option value="dulu">Modal kembali dulu, laba dibagi</option><option value="nanti"'+(B.atur==="nanti"?" selected":"")+'>Dibicarakan nanti</option></select></label><button class="btn">Simpan investor</button></form><p id="invEja" class="k" style="margin:8px 0 0">'+eja(+B.nom||0,B.tgl||tgl(0))+'</p></details>';
  if(iv.length){
   var cal=S.tx.filter(function(x){return x.tipe==="in"&&x.kat!==KD&&!x.ref&&x.usaha!=="emas"&&x.kat!=="Crypto"}).sort(function(a,b){return b.tgl.localeCompare(a.tgl)}).slice(0,60);
   o+='<b>Catat dana</b><form class="form" id="invCatat" style="margin-top:8px"><label>Investor dan proyek<select name="i">'+iv.map(function(v){return '<option value="'+esc(v.id)+'"'+(I.i===v.id?" selected":"")+'>'+esc(v.nama)+' · '+esc(nmPx(v))+'</option>'}).join("")+'</select></label><label>Jenis<select name="j">'+Object.keys(JN).map(function(k){return '<option value="'+k+'"'+(I.j===k?" selected":"")+'>'+JN[k]+'</option>'}).join("")+'</select></label><label>Tanggal<input name="tgl" type="date" required value="'+esc(I.tgl||tgl(0))+'"></label><label>Nominal (Rp)<input name="nom" type="number" min="1" required value="'+esc(I.nom||"")+'" placeholder="Contoh: 50000000"></label><label>Bagi hasil investor (% keuntungan)<input name="persen" type="number" min="0" max="100" step="any" value="'+esc(I.persen!=null?I.persen:((cari(I.i)||iv[0]).persen||""))+'" placeholder="Contoh: 50"></label><label>Catatan<input name="cat" maxlength="50" value="'+esc(I.cat||"")+'" placeholder="Contoh: transfer tahap 1"></label><button class="btn">Catat dana</button></form><p id="invPrev" class="k" style="margin:8px 0 0">'+pratinjau(cari(I.i)||iv[0],I.persen!=null?+I.persen:+(cari(I.i)||iv[0]).persen||0)+'</p>'+
@@ -6464,14 +6500,15 @@ function kartuDana(){
 function kartuDaftar(){
  var l=semuaInv();if(!l.length)return "";
  var t=function(k){return jml(l,function(o){return o[k]})},b='style="background:rgba(212,160,23,.12);font-weight:700;white-space:nowrap"';
- return '<div class="card" id="daftarInv" style="margin-top:16px;min-width:0"><h3>📇 Daftar investor</h3><div class="scroll"><table class="tbl"><tr><th>Investor</th><th>Proyek</th><th class="r">Total modal</th><th class="r">Dikembalikan</th><th class="r">Sisa modal</th><th class="r">Bagi hasil (%)</th><th>Aturan</th><th class="r">Bagian laba</th><th class="r">Sudah dibayar</th><th></th></tr>'+
- l.map(function(o){var v=o.v;return '<tr><td><b>'+esc(v.nama)+'</b></td><td>'+esc(nmPx(v))+'<br><span class="k">'+esc(o.st)+'</span></td><td class="r">'+rp(o.masuk)+'</td><td class="r">'+rp(o.balik)+(o.adj?'<br><span class="k">penyesuaian '+rp(o.adj)+'</span>':"")+'</td><td class="r"><b>'+rp(o.sisa)+'</b></td><td class="r"><input type="number" min="0" max="100" step="any" style="width:92px;padding:6px 10px" value="'+(o.persen||"")+'" data-invp="'+esc(v.id)+'" aria-label="Persen bagi hasil"></td><td><select data-inva="'+esc(v.id)+'" aria-label="Aturan bagi hasil" style="min-width:190px;padding:6px 10px"><option value="dulu">Modal kembali dulu, laba dibagi</option><option value="nanti"'+(v.atur==="nanti"?" selected":"")+'>Dibicarakan nanti</option></select></td><td class="r">'+esc(o.ket)+'</td><td class="r">'+rp(o.bagi)+'</td><td class="r">'+(o.n?"":'<button class="x" aria-label="Hapus investor" data-invdel="'+esc(v.id)+'">✕</button>')+'</td></tr>'}).join("")+
- '<tr id="invTotal"><td colspan="2" '+b+'>Total '+l.length+' investor</td><td class="r" '+b+'>'+rp(t("masuk"))+'</td><td class="r" '+b+'>'+rp(t("balik"))+'</td><td class="r" '+b+'>'+rp(t("sisa"))+'</td><td colspan="3" '+b+'></td><td class="r" '+b+'>'+rp(t("bagi"))+'</td><td '+b+'></td></tr></table></div><p class="k" style="margin:8px 0 0">Bagian laba dihitung dari laba bersih proyek. Selama proyek masih berproses, angkanya sementara. Kerugian tidak dibagi otomatis; kalau sudah dimusyawarahkan, catat dengan jenis Penyesuaian musyawarah.</p></div>'}
+ return '<div class="card" id="daftarInv" style="margin-top:16px;min-width:0"><h3>📇 Daftar investor</h3><div class="scroll"><table class="tbl"><tr><th>Investor</th><th>Proyek</th><th>Tanggal masuk</th><th class="r">Total modal</th><th class="r">Dikembalikan</th><th class="r">Sisa modal</th><th class="r">Bagi hasil (%)</th><th>Aturan</th><th class="r">Bagian laba</th><th class="r">Sudah dibayar</th><th></th></tr>'+
+ l.map(function(o){var v=o.v;return '<tr><td><b>'+esc(v.nama)+'</b></td><td>'+esc(nmPx(v))+'<br><span class="k">'+esc(o.st)+'</span></td><td style="white-space:nowrap">'+esc(tglPanjang(tglInv(o)))+'</td><td class="r">'+rp(o.masuk)+'</td><td class="r">'+rp(o.balik)+(o.adj?'<br><span class="k">penyesuaian '+rp(o.adj)+'</span>':"")+'</td><td class="r"><b>'+rp(o.sisa)+'</b></td><td class="r">'+(o.oto?'<b>'+g2(o.persen)+'%</b><br><span class="k">otomatis</span>':'<input type="number" min="0" max="100" step="any" style="width:92px;padding:6px 10px" value="'+(o.persen||"")+'" data-invp="'+esc(v.id)+'" aria-label="Persen bagi hasil">')+'</td><td><select data-inva="'+esc(v.id)+'" aria-label="Aturan bagi hasil" style="min-width:190px;padding:6px 10px"><option value="dulu">Modal kembali dulu, laba dibagi</option><option value="nanti"'+(v.atur==="nanti"?" selected":"")+'>Dibicarakan nanti</option></select></td><td class="r">'+esc(o.ket)+'</td><td class="r">'+rp(o.bagi)+'</td><td class="r">'+(o.n?"":'<button class="x" aria-label="Hapus investor" data-invdel="'+esc(v.id)+'">✕</button>')+'</td></tr>'}).join("")+
+ '<tr id="invTotal"><td colspan="3" '+b+'>Total '+l.length+' investor</td><td class="r" '+b+'>'+rp(t("masuk"))+'</td><td class="r" '+b+'>'+rp(t("balik"))+'</td><td class="r" '+b+'>'+rp(t("sisa"))+'</td><td colspan="3" '+b+'></td><td class="r" '+b+'>'+rp(t("bagi"))+'</td><td '+b+'></td></tr></table></div><p class="k" style="margin:8px 0 0">Bagian laba dihitung dari laba bersih proyek. Selama proyek masih berproses, angkanya sementara. Kerugian tidak dibagi otomatis; kalau sudah dimusyawarahkan, catat dengan jenis Penyesuaian musyawarah.</p></div>'}
 function perProyek(){var o={};semuaInv().forEach(function(x){(o[x.v.px]=o[x.v.px]||[]).push(x)});return Object.keys(o).map(function(k){var l=o[k],p=l[0].p,ma=jml(l,function(x){return x.masuk}),hk=jml(l,function(x){return x.hak||0}),pk=p.biaya+p.aset;return{id:k,nama:nmPx(l[0].v),st:l[0].st,masuk:ma,pakai:pk,sisa:ma-pk,hasil:p.hasil,laba:p.laba,hak:hk,ada:l.some(function(x){return x.hak!=null}),semua:l.every(function(x){return x.sepakat}),per:jml(l,function(x){return x.sepakat?x.persen:0})}})}
 function kartuRing(){
  var l=perProyek();if(!l.length)return "";
  return '<div class="card" id="ringDana" style="margin-top:16px;min-width:0"><h3>💼 Ringkasan dana per proyek</h3>'+l.map(function(p){
-  var r=[["Dana investor masuk",rp(p.masuk),""],["Belanja proyek (modal, perawatan, aset)",rp(p.pakai),"neg"],[p.sisa>=0?"Sisa dana investor belum dipakai":"Belanja melebihi dana investor (memakai dana Anda atau hasil)",rp(Math.abs(p.sisa)),p.sisa>=0?"pos":"neg"],["Hasil pengolahan",rp(p.hasil),"pos"],["Laba / rugi proyek",rp(p.laba),p.laba>=0?"pos":"neg"]];
+  var r=[["Dana investor masuk",rp(p.masuk),""],["Belanja proyek (modal, perawatan, aset)",rp(p.pakai),"neg"],aktif(p.id)?["Modal Anda",rp(kpm(p.id,"setor")),""]:[p.sisa>=0?"Sisa dana investor belum dipakai":"Belanja melebihi dana investor (memakai dana Anda atau hasil)",rp(Math.abs(p.sisa)),p.sisa>=0?"pos":"neg"],["Hasil pengolahan",rp(p.hasil),"pos"],["Laba / rugi proyek",rp(p.laba),p.laba>=0?"pos":"neg"]];
+  if(aktif(p.id))r.push(["Kas Proyek sekarang",rp(kasPx(p.id)),kasPx(p.id)>=0?"pos":"neg"]);
   if(p.ada){r.push(["Bagian investor"+(p.semua?"":" yang sudah disepakati"),rp(p.hak),""]);r.push(["Bagian Anda",rp(p.laba-p.hak),"pos"])}
   return '<div style="border-top:1px solid var(--line);padding:10px 0"><b>⛏️ '+esc(p.nama)+'</b> <span class="pill">'+esc(p.st)+'</span>'+r.map(function(x){return '<div style="display:flex;justify-content:space-between;gap:12px;padding:3px 0"><span class="k">'+x[0]+'</span><b class="'+x[2]+'" style="white-space:nowrap">'+x[1]+'</b></div>'}).join("")+(p.per>100?'<p class="neg" style="margin:6px 0 0"><b>Total bagi hasil investor '+g2(p.per)+'%, lebih dari 100%.</b> Periksa persennya di Daftar investor.</p>':"")+(p.laba<0&&p.hasil>0?'<p class="neg" style="margin:6px 0 0">Proyek rugi. Penyelesaiannya dimusyawarahkan bersama investor.</p>':"")+'</div>'}).join("")+'</div>'}
 
@@ -6492,6 +6529,108 @@ function segar(f){var on=f.elements.tj.value==="hasil";["hsB","hsK","hsH"].forEa
 document.addEventListener("change",function(ev){var t=ev.target,f=t.closest&&t.closest('[data-f="tmb"]');if(f&&t.name==="tj")segar(f)});
 document.addEventListener("input",function(ev){var t=ev.target,f=t.closest&&t.closest('[data-f="tmb"]');if(!f||(t.name!=="hb"&&t.name!=="hh"))return;var b=+f.elements.hb.value,h=+f.elements.hh.value;if(b>0&&h>0)f.elements.nom.value=Math.round(b*h)});
 
+/* ---------- Kas Proyek ---------- */
+var CARA={sepakat:"A. Persen kesepakatan",modal:"B. Menurut besar modal",kelola:"C. Upah kelola dulu, sisanya menurut modal"},JK={setor:"Setor modal Anda",tarik:"Modal Anda kembali",untung:"Keuntungan Anda diambil"};
+function pihak(id){
+ var l=semuaInv(id),a=proyekAngka(id),su=kpm(id,"setor"),tm=jml(l,function(o){return o.masuk})+su,L=Math.max(0,a.laba),h=jml(l,function(o){return o.hak||0}),pi=jml(l,function(o){return o.sepakat?o.persen:0});
+ var r=l.map(function(o){return{o:o,nama:o.v.nama,modal:o.masuk,porsi:tm>0?o.masuk/tm*100:0,persen:o.sepakat?o.persen:null,hak:o.hak||0,kembali:o.balik,sisaM:o.sisa,laba:o.bagi,sisaL:Math.max(0,(o.hak||0)-o.bagi)}});
+ var ha=L-h,ub=kpm(id,"untung"),tk=kpm(id,"tarik");
+ r.push({anda:1,nama:(S.profil&&S.profil.nama)||"Anda",modal:su,porsi:tm>0?su/tm*100:0,persen:100-pi,hak:ha,kembali:tk,sisaM:su-tk,laba:ub,sisaL:Math.max(0,ha-ub)});
+ return{r:r,a:a,kas:kasPx(id),modal:tm,tot:jml(r,function(q){return Math.max(0,q.sisaM)+q.sisaL}),nanti:l.some(function(o){return !o.sepakat})}}
+/* kekurangan terdalam kas proyek dari waktu ke waktu = uang Anda yang sudah terpakai menutup belanja */
+function modalAwal(id){
+ var e=E(),ip={},l=[],mn=0,t=0;e.inv.forEach(function(v){ip[v.id]=v.px});
+ S.tx.forEach(function(x){var q=x.usaha==="tambang"?e.px[x.id]:(x.kat===KD||x.kat===KB)&&e.invm[x.id]?ip[e.invm[x.id].i]:"";if(q===id)l.push([x.tgl,x.tipe==="in"?+x.nom||0:-(+x.nom||0)])});
+ e.kpm.forEach(function(m){if(m.px===id)l.push([m.tgl,m.j==="setor"?+m.nom:-m.nom])});
+ l.sort(function(a,b){return a[0].localeCompare(b[0])||b[1]-a[1]});l.forEach(function(x){t+=x[1];if(t<mn)mn=t});
+ return{modal:Math.round(-mn),awal:l.length?l[0][0]:tgl(0),n:l.length,kas:t}}
+function nilaiPx(id){var L=proyekAngka(id).laba,st=stat0(id);return{w:L<0&&st!=="Rugi"&&st!=="Selesai"?-L:0,h:jml(semuaInv(id),function(o){return Math.max(0,(o.hak||0)-o.bagi)})}}
+window.jcKpNilai=function(id){try{return nilaiPx(id)}catch(e){return{w:0,h:0}}};
+function brs(a,b,c){return '<div style="display:flex;justify-content:space-between;gap:12px;padding:3px 0"><span class="k">'+a+'</span><b class="'+(c||"")+'" style="white-space:nowrap">'+b+'</b></div>'}
+function pindahHtml(id,md,am,h){
+ var k=modalAwal(id).kas+md-am;return brs("Saldo kas Anda sekarang",rp(h.saldo))+brs("Saldo kas Anda sesudah aktif",rp(h.saldo-k))+brs("Kas Proyek sesudah aktif",rp(k),k>=0?"pos":"neg")+brs("Kekayaan bersih sekarang",rp(h.nw))+brs("Kekayaan bersih sesudah aktif",rp(h.nw+nilaiPx(id).w-nilaiPx(id).h))+(nilaiPx(id).w?'<p class="k" style="margin:6px 0 0">Belanja '+rp(nilaiPx(id).w)+' yang belum kembali dihitung sebagai modal bekerja di proyek, bukan kerugian.</p>':"")+(k<0?'<p class="neg" style="margin:6px 0 0">Kas Proyek akan minus '+rp(-k)+'. Tambah modal Anda atau catat dana investor yang belum masuk.</p>':"")}
+function pesanK(){return '<p id="kpMsg" role="status" class="'+(ui.kok?"pos":"neg")+'" style="margin:10px 0 0;font-weight:700"'+(ui.kok||ui.kmsg?"":" hidden")+'>'+esc(ui.kok||ui.kmsg||"")+'</p>'}
+function kartuPindah(id,h){
+ var e=E(),w=modalAwal(id),K=ui.kisi||{},md=K.modal!=null?+K.modal||0:w.modal,am=+K.ambil||0,iv=semuaInv(id),a=proyekAngka(id),lp=S.tx.filter(function(x){return x.usaha==="tambang"&&!e.px[x.id]}).length,dm=jml(iv,function(q){return q.masuk});
+ function ck(b,t){return '<li style="margin:0 0 6px">'+(b?"✅ ":"⚠️ ")+t+'</li>'}
+ return '<b>'+(w.n?"Pindahkan proyek yang sudah berjalan":"Mulai Kas Proyek")+'</b>'+(w.n?'<ul id="kpCek" style="list-style:none;padding:0;margin:8px 0">'+
+  ck(iv.length,iv.length?"Investor: "+iv.map(function(q){return esc(q.v.nama)}).join(", "):"Belum ada investor. Kalau ada, tambahkan dulu di Dana Investasi Proyek.")+
+  (iv.length?ck(dm>0,dm>0?"Dana investor tercatat "+rp(dm):"Dana investor belum dicatat. Kalau dulu masuk sebagai pemasukan, pakai menu pindahkan di Dana Investasi Proyek."):"")+
+  ck(a.biaya+a.aset>0,"Belanja berlabel proyek ini "+rp(a.biaya+a.aset)+", hasil "+rp(a.hasil))+
+  ck(!lp,lp?lp+" catatan tambang belum diberi label proyek. Kalau ada yang milik proyek ini, beri label dulu.":"Semua catatan tambang sudah berlabel proyek")+'</ul>':"")+
+  '<form class="form" id="kpAktif" style="margin-top:8px"><label>Modal Anda di proyek ini (Rp)<input name="modal" type="number" min="0" step="1" value="'+esc(md||"")+'" placeholder="0"></label>'+(a.hasil>0?'<label>Hasil yang sudah Anda ambil (Rp)<input name="ambil" type="number" min="0" step="1" value="'+esc(am||"")+'" placeholder="0"></label>':"")+'<button class="btn">Aktifkan Kas Proyek</button></form>'+
+  (w.modal>0?'<p class="k" style="margin:8px 0">Modal '+rp(w.modal)+' dihitung dari belanja yang tidak tertutup dana investor atau hasil. Ubah kalau tidak sesuai.</p>':"")+'<div id="kpPrev" style="margin-top:8px;padding:10px;border-radius:10px;background:rgba(212,160,23,.12)">'+pindahHtml(id,md,am,h)+'</div><p class="k" style="margin:8px 0 0">Catatan lama tidak diubah. Kas Proyek bisa dinonaktifkan lagi kapan saja.</p>'+pesanK()}
+function kartuKas(h){
+ var e=E(),ps=e.proyek||[];if(!ps.length)return "";
+ var id=ps.some(function(p){return p.id===ui.kpx})?ui.kpx:((kasAktif()[0]||ps[0]).id);ui.kpx=id;
+ var o='<div class="card" id="kasProyek" style="margin-top:16px;min-width:0"><h3>💰 Kas Proyek</h3><p class="k" style="margin:0 0 10px">Dompet khusus tiap proyek. Setoran Anda memindahkan uang dari Saldo kas ke proyek. Belanja memakai uang proyek dan hasil masuk ke proyek. Saat selesai, modal dan keuntungan Anda kembali ke Saldo kas.</p><label style="display:block;margin-bottom:12px">Proyek<select id="kpPilih">'+ps.map(function(q){return '<option value="'+esc(q.id)+'"'+(q.id===id?" selected":"")+'>'+esc(q.nama)+(aktif(q.id)?" (aktif)":"")+'</option>'}).join("")+'</select></label>';
+ if(!aktif(id))return o+kartuPindah(id,h)+'</div>';
+ var q=pihak(id),c=cara(id),J=ui.kisi||{},st=stat0(id),mv=e.kpm.filter(function(m){return m.px===id}).sort(function(x,y){return y.tgl.localeCompare(x.tgl)});
+ o+='<div id="kpRing" style="padding:10px;border-radius:10px;background:rgba(212,160,23,.12);margin-bottom:12px">'+brs("Kas Proyek sekarang",'<span style="font-size:1.15rem">'+rp(q.kas)+'</span>',q.kas>=0?"pos":"neg")+brs("Modal semua pihak",rp(q.modal))+brs("Belanja proyek",rp(q.a.biaya+q.a.aset),"neg")+brs("Hasil pengolahan",rp(q.a.hasil),"pos")+brs("Laba / rugi",rp(q.a.laba),q.a.laba>=0?"pos":"neg")+(q.kas<0?'<p class="neg" style="margin:6px 0 0">Belanja lebih besar dari uang proyek. Catat setoran modal yang belum masuk.</p>':"")+'</div>';
+ o+='<label style="display:block">Cara bagi laba<select id="kpCara">'+Object.keys(CARA).map(function(k){return '<option value="'+k+'"'+(c===k?" selected":"")+'>'+CARA[k]+'</option>'}).join("")+'</select></label>'+(c==="kelola"?'<label style="display:block;margin-top:8px">Upah kelola Anda (% dari laba)<input id="kpKelola" type="number" min="0" max="100" step="any" value="'+kelola(id)+'"></label>':"");
+ var L=q.a.laba>0?q.a.laba:1e7,mu=mutasi(),inv=semuaInv(id),pi={sepakat:jml(inv,function(x){return +x.v.persen||0}),modal:jml(inv,function(x){return persenOto(id,x.masuk,mu,"modal")}),kelola:jml(inv,function(x){return persenOto(id,x.masuk,mu,"kelola")})};
+ if(inv.length)o+='<div class="scroll" style="margin-top:10px"><table class="tbl" id="kpBanding"><tr><th>Kalau laba '+rp(L)+(q.a.laba>0?"":" (contoh)")+'</th><th class="r">Investor</th><th class="r">Anda</th></tr>'+["sepakat","modal","kelola"].map(function(k){var i=Math.round(L*pi[k]/100),b=k===c?"<b>":"",z=b?"</b>":"";return '<tr'+(b?' style="background:rgba(212,160,23,.12)"':"")+'><td>'+b+CARA[k]+(k==="kelola"?" ("+g2(kelola(id))+"%)":"")+z+'</td><td class="r" style="white-space:nowrap">'+b+rp(i)+z+'<br><span class="k">'+g2(pi[k])+'%</span></td><td class="r" style="white-space:nowrap">'+b+rp(L-i)+z+'<br><span class="k">'+g2(100-pi[k])+'%</span></td></tr>'}).join("")+'</table></div><p class="k" style="margin:6px 0 0">Saran: pakai C kalau Anda ikut setor modal sekaligus mengelola proyek. Kalau sudah ada kesepakatan persen dengan investor, tetap pakai A.</p>';
+ o+='<div class="scroll" style="margin-top:14px"><table class="tbl" id="kpPihak"><tr><th>Pihak</th><th class="r">Modal</th><th class="r">Bagi hasil</th><th class="r">Bagian laba</th><th class="r">Modal kembali</th><th class="r">Laba diterima</th><th class="r">Belum diterima</th></tr>'+q.r.map(function(x){return '<tr><td><b>'+esc(x.nama)+'</b>'+(x.anda?'<br><span class="k">Anda, pengelola</span>':"")+'</td><td class="r">'+rp(x.modal)+'<br><span class="k">'+g2(x.porsi)+'% modal</span></td><td class="r">'+(x.persen==null?"Nanti":g2(x.persen)+"%")+'</td><td class="r">'+rp(x.hak)+'</td><td class="r">'+rp(x.kembali)+'</td><td class="r">'+rp(x.laba)+'</td><td class="r"><b>'+rp(Math.max(0,x.sisaM)+x.sisaL)+'</b></td></tr>'}).join("")+'</table></div>';
+ o+='<b style="display:block;margin-top:14px">Catat uang Anda</b><form class="form" id="kpForm" style="margin-top:8px"><label>Jenis<select name="j">'+Object.keys(JK).map(function(k){return '<option value="'+k+'"'+(J.j===k?" selected":"")+'>'+JK[k]+'</option>'}).join("")+'</select></label><label>Tanggal<input name="tgl" type="date" required value="'+esc(J.tgl||tgl(0))+'"></label><label>Nominal (Rp)<input name="nom" type="number" min="1" step="1" required value="'+esc(J.nom||"")+'" placeholder="Contoh: 30000000"></label><label>Catatan<input name="cat" maxlength="50" value="'+esc(J.cat||"")+'"></label><button class="btn">Catat</button></form><p class="k" style="margin:6px 0 0">Saldo kas Anda sekarang '+rp(h.saldo)+'. Dana investor dicatat di frame Dana Investasi Proyek.</p>'+pesanK();
+ var kr=q.tot-q.kas;
+ o+='<div id="kpSelesai" style="border-top:1px solid var(--line);margin-top:14px;padding-top:12px"><b>🏁 Proyek selesai: bagikan modal dan laba</b>'+
+  (st!=="Selesai"?'<p class="k" style="margin:6px 0 0">'+(st==="Rugi"?"Proyek rugi. Penyelesaiannya dimusyawarahkan, lalu dicatat satu per satu.":"Tandai proyek ini Selesai dulu di kartu Status pengolahan.")+'</p>':q.tot<1?'<p class="pos" style="margin:6px 0 0"><b>Semua modal dan laba sudah dibagikan.</b></p>':q.nanti?'<p class="k" style="margin:6px 0 0">Aturan bagi hasil investor masih Dibicarakan nanti atau persennya kosong. Tentukan dulu.</p>':kr>1?'<p class="neg" style="margin:6px 0 0">Kas Proyek kurang '+rp(kr)+' dari yang harus dibagikan ('+rp(q.tot)+')'+(q.a.aset>0?". Proyek ini membeli aset "+rp(q.a.aset)+" yang belum menjadi uang":"")+'. Bagikan satu per satu sesuai kesepakatan.</p>':
+   q.r.map(function(x){return brs(esc(x.nama)+": modal "+rp(Math.max(0,x.sisaM))+" + laba "+rp(x.sisaL),rp(Math.max(0,x.sisaM)+x.sisaL))}).join("")+brs("Sisa Kas Proyek sesudahnya",rp(q.kas-q.tot))+'<button type="button" class="btn" id="kpBagi" style="margin-top:8px">'+(ui.kizin==="bagi"+id?"Tekan sekali lagi untuk membagikan":"Bagikan hari ini")+'</button>')+'</div>';
+ if(mv.length)o+='<details style="margin-top:12px"><summary style="cursor:pointer;font-weight:700">📒 Riwayat uang Anda ('+mv.length+')</summary><div class="scroll"><table class="tbl"><tr><th>Tanggal</th><th class="r">Nominal</th><th>Jenis</th><th>Catatan</th><th></th></tr>'+mv.map(function(m){return '<tr><td style="white-space:nowrap">'+esc(m.tgl)+'</td><td class="r">'+rp(m.nom)+'</td><td>'+JK[m.j]+'</td><td>'+esc(m.cat||"")+'</td><td class="r"><button class="x" aria-label="Hapus" data-kpdel="'+esc(m.id)+'">✕</button></td></tr>'}).join("")+'</table></div></details>';
+ return o+'<div style="margin-top:12px"><button type="button" class="btn line sm" id="kpMati">'+(ui.kizin==="mati"+id?"Tekan sekali lagi untuk menonaktifkan":"Nonaktifkan Kas Proyek")+'</button></div></div>'}
+function lapKas(p,sem){
+ var q=pihak(p.id),iv=q.r.filter(function(x){return !x.anda}),n=sem?" - "+p.nama:"",c=cara(p.id),st=stat0(p.id),u=q.r[q.r.length-1];
+ function t(k,l){return jml(l||q.r,function(x){return x[k]})}
+ return [{t:"Modal dan bagi hasil"+n,ket:"Cara bagi: "+CARA[c].slice(3)+(c==="kelola"?" (upah kelola "+g2(kelola(p.id))+"%)":"")+". Laba bersih "+rp(q.a.laba)+(st==="Berproses"?" (sementara, proyek masih berproses)":"")+"."+(st==="Rugi"?" Kerugian dimusyawarahkan.":""),cols:[{h:"Pihak"},{h:"Modal",u:1},{h:"Porsi modal",r:1},{h:"Bagi hasil",r:1},{h:"Bagian laba",u:1},{h:"Modal kembali",u:1},{h:"Laba diterima",u:1},{h:"Belum diterima",u:1}],
+  rows:q.r.map(function(x){return [x.nama+(x.anda?" (pengelola)":" (investor)"),x.modal,g2(x.porsi)+"%",x.persen==null?"Nanti":g2(x.persen)+"%",x.hak,x.kembali,x.laba,Math.max(0,x.sisaM)+x.sisaL]}).concat([["Total",t("modal"),"","",t("hak"),t("kembali"),t("laba"),q.tot]])},
+  {t:"Kas Proyek"+n,ket:"Uang masuk dan keluar proyek sampai "+tgl(0)+".",cols:[{h:"Item"},{h:"Nominal",u:1}],rows:[["Setoran modal pengelola",u.modal],["Dana investor masuk",t("modal",iv)],["Belanja modal, biaya, dan perawatan",-q.a.biaya]].concat(q.a.aset?[["Pembelian aset tambang",-q.a.aset]]:[]).concat([["Hasil pengolahan",q.a.hasil],["Modal investor dikembalikan",-t("kembali",iv)],["Bagi hasil investor dibayar",-t("laba",iv)],["Modal dan laba pengelola diambil",-(u.kembali+u.laba)],["Sisa Kas Proyek",q.kas]])}]}
+function kTolak(t,i){ui.kmsg=t;ui.kok="";if(i)ui.kisi=i;draw()}
+function kJadi(t){ui.kmsg="";ui.kok=t;ui.kisi=null;ui.kizin="";save();draw()}
+document.addEventListener("submit",function(ev){
+ var f=ev.target,e=E(),d,id=ui.kpx;if(!f||(f.id!=="kpAktif"&&f.id!=="kpForm"))return;
+ ev.preventDefault();ev.stopImmediatePropagation();d=Object.fromEntries(new FormData(f));if(!px(id))return;
+ if(f.id==="kpAktif"){
+  var md=Math.round(+d.modal||0),am=Math.round(+d.ambil||0),w=modalAwal(id);if(md<0||am<0)return kTolak("Nominal tidak boleh minus.",d);
+  if(am>0&&w.kas+md-am<0)return kTolak("Yang sudah diambil melebihi uang proyek ("+rp(Math.max(0,w.kas+md))+").",d);
+  var kc="a"+id+"|"+md+"|"+am;if(ui.kizin!==kc){ui.kizin=kc;return kTolak("Periksa angka sesudah aktif di atas. Kalau sudah benar, tekan Aktifkan Kas Proyek sekali lagi.",d)}
+  var o=e.kp[id]||{mode:"sepakat",kelola:20};o.on=true;o.mulai=tgl(0);e.kp[id]=o;
+  if(md>0)e.kpm.push({id:uid(),px:id,j:"setor",tgl:w.awal,nom:md,cat:"Modal awal saat Kas Proyek diaktifkan"});
+  if(am>0){var m1=Math.min(am,md);if(m1>0)e.kpm.push({id:uid(),px:id,j:"tarik",tgl:tgl(0),nom:m1,cat:"Sudah diambil sebelum aktif"});if(am>m1)e.kpm.push({id:uid(),px:id,j:"untung",tgl:tgl(0),nom:am-m1,cat:"Sudah diambil sebelum aktif"})}
+  return kJadi("Kas Proyek "+px(id).nama+" aktif.")}
+ var n=Math.round(+d.nom||0),q=pihak(id),u=q.r[q.r.length-1];if(!JK[d.j]||!(n>0)||!/^\d{4}-\d{2}-\d{2}$/.test(d.tgl))return kTolak("Isi tanggal dan nominal lebih dari nol.",d);
+ if(d.j==="tarik"&&n>u.sisaM)return kTolak("Melebihi sisa modal Anda ("+rp(Math.max(0,u.sisaM))+"). Untuk laba, pilih Keuntungan Anda diambil.",d);
+ if(d.j!=="setor"&&n>q.kas)return kTolak("Kas Proyek tidak cukup. Isinya "+rp(q.kas)+".",d);
+ var ku=["f",id,d.j,d.tgl,n].join("|");if(ui.kizin!==ku){
+  var hs=hit().saldo;
+  if(d.j==="setor"&&n>hs){ui.kizin=ku;return kTolak("Setoran lebih besar dari Saldo kas Anda ("+rp(hs)+"). Tekan Catat sekali lagi kalau memang benar.",d)}
+  if(d.j==="untung"&&n>u.sisaL){ui.kizin=ku;return kTolak("Melebihi bagian laba Anda yang belum diambil ("+rp(u.sisaL)+"). Tekan Catat sekali lagi kalau memang disepakati.",d)}
+  if(e.kpm.some(function(m){return m.px===id&&m.j===d.j&&m.tgl===d.tgl&&m.nom===n})){ui.kizin=ku;return kTolak("Catatan yang sama persis sudah ada. Tekan Catat sekali lagi hanya jika terpisah.",d)}}
+ e.kpm.push({id:uid(),px:id,j:d.j,tgl:d.tgl,nom:n,cat:String(d.cat||"").trim().slice(0,50)});kJadi(JK[d.j]+" "+rp(n)+" tercatat.");
+},true);
+document.addEventListener("input",function(ev){
+ var f=ev.target&&ev.target.closest&&ev.target.closest("#kpAktif,#kpForm");if(!f)return;ui.kisi=Object.fromEntries(new FormData(f));
+ if(f.id==="kpAktif"){var m=document.getElementById("kpPrev");if(m)m.innerHTML=pindahHtml(ui.kpx,+ui.kisi.modal||0,+ui.kisi.ambil||0,hit())}
+ else if(ev.target.name==="j"){var q=pihak(ui.kpx),u=q.r[q.r.length-1],n=ui.kisi.j==="setor"?0:Math.max(0,Math.min(q.kas,ui.kisi.j==="tarik"?u.sisaM:u.sisaL));f.elements.nom.value=n||"";ui.kisi.nom=f.elements.nom.value}
+});
+document.addEventListener("change",function(ev){
+ var t=ev.target,k;if(!t)return;
+ if(t.id==="kpPilih"){ui.kpx=t.value;ui.kmsg=ui.kok=ui.kizin="";ui.kisi=null;draw()}
+ else if(t.id==="kpCara"){k=E().kp[ui.kpx];if(k&&CARA[t.value]){k.mode=t.value;save();draw()}}
+ else if(t.id==="kpKelola"){k=E().kp[ui.kpx];if(k){k.kelola=Math.max(0,Math.min(100,+t.value||0));save();draw()}}
+});
+document.addEventListener("click",function(ev){
+ var b=ev.target.closest&&ev.target.closest("#kpMati,#kpBagi,[data-kpdel]");if(!b)return;var e=E(),id=ui.kpx;
+ if(b.dataset.kpdel){e.kpm=e.kpm.filter(function(m){return m.id!==b.dataset.kpdel});return kJadi("Catatan dihapus.")}
+ if(b.id==="kpMati"){if(ui.kizin!=="mati"+id){ui.kizin="mati"+id;return draw()}
+  if(e.kp[id])e.kp[id].on=false;e.kpm=e.kpm.filter(function(m){return m.px!==id||!/^(Modal awal saat Kas Proyek|Sudah diambil sebelum aktif)/.test(m.cat||"")});return kJadi("Kas Proyek dinonaktifkan. Semua catatan transaksi tetap ada.")}
+ if(ui.kizin!=="bagi"+id){ui.kizin="bagi"+id;return draw()}
+ var q=pihak(id),T=tgl(0),p=px(id);if(stat0(id)!=="Selesai"||q.nanti||q.tot-q.kas>1)return kTolak("Belum bisa dibagikan. Periksa keterangannya.");
+ q.r.forEach(function(x){
+  if(x.anda){if(x.sisaM>0)e.kpm.push({id:uid(),px:id,j:"tarik",tgl:T,nom:x.sisaM,cat:"Proyek selesai"});if(x.sisaL>0)e.kpm.push({id:uid(),px:id,j:"untung",tgl:T,nom:x.sisaL,cat:"Proyek selesai"});return}
+  [["balik",x.sisaM,KD],["bagi",x.sisaL,KB]].forEach(function(z){if(!(z[1]>0))return;var i=uid();S.tx.push({id:i,tgl:T,tipe:"out",kat:z[2],nom:z[1],cat:(JN[z[0]]+": "+x.nama+" · "+p.nama+" · Proyek selesai").slice(0,120),ref:"investor"});e.invm[i]={i:x.o.v.id}})});
+ kJadi("Modal dan laba "+p.nama+" sudah dibagikan. Bagian Anda kembali ke Saldo kas.");
+});
+
 /* ---------- bagian laporan ---------- */
 function dalam(bl){return function(x){return bl==="semua"||(Array.isArray(bl)?bl.indexOf(x.tgl.slice(0,7))>=0:x.tgl.slice(0,7)===bl)}}
 window.jcLapTahap1=function(id,bl){
@@ -6501,14 +6640,15 @@ window.jcLapTahap1=function(id,bl){
    rows:l.map(function(x){return [x.tgl].concat(sem?[nm(x)]:[]).concat(c(x))}).concat([["Jumlah"].concat(sem?[""]:[]).concat([r.b?g2(r.b)+" g":"-",r.k?g2(r.k)+"%":"-",r.m?g2(r.m)+" g":"-",r.h?rp(Math.round(r.h)):"-",r.t])])})}
  var v=semuaInv(id);
  if(v.length){var aj=v.some(function(x){return x.adj>0});
-  o.push({t:"Dana Investasi Proyek",ket:"Modal dari investor, bukan pemasukan dan bukan pengeluaran modal proyek. Posisi sampai "+tgl(0)+".",cols:[{h:"Investor"}].concat(sem?[{h:"Proyek"}]:[]).concat([{h:"Total modal",u:1},{h:"Dikembalikan",u:1}].concat(aj?[{h:"Penyesuaian",u:1}]:[]).concat([{h:"Sisa modal",u:1}])),
-   rows:v.map(function(x){return [x.v.nama].concat(sem?[nmPx(x.v)]:[]).concat([x.masuk,x.balik]).concat(aj?[x.adj]:[]).concat([x.sisa])}).concat([["Total"].concat(sem?[""]:[]).concat([jml(v,function(x){return x.masuk}),jml(v,function(x){return x.balik})]).concat(aj?[jml(v,function(x){return x.adj})]:[]).concat([jml(v,function(x){return x.sisa})])])});
+  o.push({t:"Dana Investasi Proyek",ket:"Modal dari investor, bukan pemasukan dan bukan pengeluaran modal proyek. Posisi sampai "+tgl(0)+".",cols:[{h:"Investor"}].concat(sem?[{h:"Proyek"}]:[]).concat([{h:"Tanggal masuk"},{h:"Total modal",u:1},{h:"Dikembalikan",u:1}].concat(aj?[{h:"Penyesuaian",u:1}]:[]).concat([{h:"Sisa modal",u:1}])),
+   rows:v.map(function(x){return [x.v.nama].concat(sem?[nmPx(x.v)]:[]).concat([tglPanjang(tglInv(x)),x.masuk,x.balik]).concat(aj?[x.adj]:[]).concat([x.sisa])}).concat([["Total"].concat(sem?[""]:[]).concat(["",jml(v,function(x){return x.masuk}),jml(v,function(x){return x.balik})]).concat(aj?[jml(v,function(x){return x.adj})]:[]).concat([jml(v,function(x){return x.sisa})])])});
   bagiPx(id).forEach(function(p){
-   var rg=p.laba<0;
+   if(aktif(p.id))return;var rg=p.laba<0;
    o.push({t:"Bagi hasil keuntungan"+(sem?" - "+p.nama:""),ket:"Laba bersih proyek "+rp(p.laba)+(p.st==="Berproses"?" (sementara, proyek masih berproses)":"")+". "+(rg?(p.st==="Berproses"?"Belum ada laba untuk dibagi.":"Proyek rugi, penyelesaiannya dimusyawarahkan."):"Bagian = laba bersih × persen."),cols:[{h:"Penerima"},{h:"Persen",r:1},{h:"Bagian laba bersih",u:1},{h:"Sudah dibayar",u:1},{h:"Belum dibayar",u:1}],
     rows:p.l.map(function(x){return [x.v.nama+" (investor)",x.sepakat?g2(x.persen)+"%":"Belum disepakati",x.hak||0,x.bagi,Math.max(0,(x.hak||0)-x.bagi)]}).concat(rg?[]:[["Pengelola"+(S.profil&&S.profil.nama?" ("+S.profil.nama+")":""),p.per<=100?g2(100-p.per)+"%":"-",p.anda,0,0]])})});
   var ids=v.map(function(x){return x.v.id}),m=mutasi().filter(function(x){return ids.indexOf(x.i)>=0&&dalam(bl)(x)}).reverse();
   if(m.length)o.push({t:"Rincian dana investor",cols:[{h:"Tanggal"},{h:"Investor"},{h:"Jenis"},{h:"Catatan"},{h:"Nominal",u:1}],rows:m.map(function(x){var w=cari(x.i);return [x.tgl,w.nama+(sem?" · "+nmPx(w):""),JN[x.j],x.cat||"-",x.nom]})})}
+ kasAktif().filter(function(p){return sem||p.id===id}).forEach(function(p){lapKas(p,sem).forEach(function(q){o.push(q)})});
  return o};
 window.jcLapTahap1Html=function(bl){return window.jcLapTahap1("__semua",bl).map(function(s){return '<div class="card" style="margin-bottom:16px"><h3>'+esc(s.t)+'</h3>'+(s.ket?'<p class="k" style="margin:0 0 8px">'+esc(s.ket)+'</p>':"")+'<div class="scroll"><table class="tbl"><tr>'+s.cols.map(function(c){return '<th'+(c.u||c.r?' class="r"':"")+'>'+esc(c.h)+'</th>'}).join("")+'</tr>'+s.rows.map(function(r){var t=r[0]==="Total"||r[0]==="Jumlah";return '<tr>'+r.map(function(c,i){var k=s.cols[i];return '<td'+(k.u||k.r?' class="r"':"")+'>'+(t?"<b>":"")+(k.u?rp(c):esc(c))+(t?"</b>":"")+'</td>'}).join("")+'</tr>'}).join("")+'</table></div></div>'}).join("")};
 
@@ -6516,20 +6656,25 @@ window.jcLapTahap1Html=function(bl){return window.jcLapTahap1("__semua",bl).map(
 var v0=V.tambang;
 V.tambang=function(h){var s=v0(h);try{
  s=s.replace('<label id="tmNomL"',function(m){return FH+m});
- var k=kartuHasil()+kartuDana()+kartuBagi()+kartuDaftar()+kartuRing(),a='<div class="card" id="kartuProyek"',i=s.indexOf(a);
+ var k=kartuHasil()+kartuKas(h)+kartuDana()+kartuBagi()+kartuDaftar()+kartuRing(),a='<div class="card" id="kartuProyek"',i=s.indexOf(a);
  return i<0?s+k:s.slice(0,i)+k.replace('style="margin-top:16px','style="margin-top:16px')+s.slice(i)}catch(er){return s}};
 var d0=V.dashboard;
-V.dashboard=function(h){var s=d0(h);try{var l=bagiPx();if(!l.length&&!(h.inv>0))return s;
+V.dashboard=function(h){var s=d0(h);try{var l=bagiPx();if(!l.length&&!(h.inv>0)&&!h.kpAda)return s;
  var t=function(k){return jml(l.filter(function(p){return p.laba>0}),function(p){return p[k]})},br=function(a,b,c){return '<div style="display:flex;justify-content:space-between;gap:12px;padding:3px 0"><span class="k">'+a+'</span><b class="'+(c||"")+'" style="white-space:nowrap">'+b+'</b></div>'};
- var k='<div class="card" id="danaDash" style="margin-bottom:16px"><h3>🤝 Dana investor dan bagi hasil</h3>'+br("Modal investor (titipan) belum dikembalikan",rp(h.inv||0))+(t("laba")>0?br("Laba bersih proyek bersama investor",rp(t("laba")),"pos")+br("Bagian investor",rp(t("hak")))+br("Bagian investor belum dibayar",rp(t("sisa")),t("sisa")>0?"neg":"")+br("Bagian Anda",rp(t("anda")),"pos"):"")+'<p class="k" style="margin:6px 0 0">Titipan sudah dikurangkan dari Kekayaan bersih. Bagian investor baru mengurangi kas saat dibayar. <a href="#tambang" style="color:var(--em);font-weight:700">Lihat di Usaha Tambang</a></p></div>',r=s.replace(/(<div class="top">[\s\S]*?<\/a><\/div>)/,function(m){return m+k});return r===s?s+k:r}catch(er){return s}};
+ var k='<div class="card" id="danaDash" style="margin-bottom:16px"><h3>🤝 Dana investor dan bagi hasil</h3>'+br("Modal investor (titipan) belum dikembalikan",rp(h.inv||0))+(h.kpAda?br("Modal Anda di proyek",rp(jml(kasAktif(),function(p){return kpm(p.id,"setor")-kpm(p.id,"tarik")})))+br("Kas Proyek (terpisah dari Saldo kas)",rp(h.kp),h.kp>=0?"pos":"neg")+(h.kpW?br("Modal bekerja di proyek berjalan",rp(h.kpW)):""):"")+(t("laba")>0?br("Laba bersih proyek bersama investor",rp(t("laba")),"pos")+br("Bagian investor",rp(t("hak")))+br("Bagian investor belum dibayar",rp(t("sisa")),t("sisa")>0?"neg":"")+br("Bagian Anda",rp(t("anda")),"pos"):"")+'<p class="k" style="margin:6px 0 0">Titipan sudah dikurangkan dari Kekayaan bersih. Bagian investor mengurangi kas saat dibayar. <a href="#tambang" style="color:var(--em);font-weight:700">Lihat di Usaha Tambang</a></p></div>',r=s.replace(/(<div class="top">[\s\S]*?<\/a><\/div>)/,function(m){return m+k});return r===s?s+k:r}catch(er){return s}};
 
-window.addEventListener("hashchange",function(){ui.msg=ui.ok=ui.izin="";ui.isi={}});
+window.addEventListener("hashchange",function(){ui.msg=ui.ok=ui.izin=ui.kmsg=ui.kok=ui.kizin="";ui.isi={};ui.baru={};ui.kisi=null});
+/* isian yang sedang diketik tidak hilang kalau halaman digambar ulang */
+document.addEventListener("input",function(ev){
+ var f=ev.target&&ev.target.closest&&ev.target.closest("#invForm");if(!f)return;
+ ui.baru=Object.fromEntries(new FormData(f));var m=document.getElementById("invEja");if(m)m.innerHTML=eja(+ui.baru.nom||0,ui.baru.tgl);
+});
 /* formulir Catat dana: persen mengikuti investor yang dipilih, nominal bagi hasil terisi dari sisa bagian laba */
 document.addEventListener("input",function(ev){
  var t=ev.target,f=t&&t.closest&&t.closest("#invCatat");if(!f||["i","j","persen"].indexOf(t.name)<0)return;
  var v=cari(f.elements.i.value),m=document.getElementById("invPrev");if(!v)return;
  if(t.name==="i")f.elements.persen.value=v.persen||"";
- var ps=+f.elements.persen.value||0,o=hitungInv(v);if(m)m.innerHTML=pratinjau(v,ps);
+ var o=hitungInv(v),ps=o.oto?o.persen:+f.elements.persen.value||0;if(m)m.innerHTML=pratinjau(v,ps);
  if(f.elements.j.value==="bagi"&&v.atur!=="nanti"&&ps>0&&o.p.laba>0)f.elements.nom.value=Math.max(0,Math.round(o.p.laba*ps/100)-o.bagi)||"";
  else if(t.name==="j")f.elements.nom.value="";
 });
@@ -6543,7 +6688,11 @@ document.addEventListener("submit",function(ev){
   var n=String(d.nama||"").trim().slice(0,40),p=px(d.px),ps=+d.persen||0;if(!n||!p)return tolak("Isi nama investor dan pilih proyeknya.");
   if(ps<0||ps>100)return tolak("Bagi hasil harus antara 0 dan 100 persen.");
   if(e.inv.some(function(v){return v.px===d.px&&v.nama.toLowerCase()===n.toLowerCase()}))return tolak(n+" sudah terdaftar di proyek "+p.nama+". Untuk menambah modal, pakai Catat dana.");
-  e.inv.push({id:uid(),nama:n,px:d.px,pxn:p.nama,persen:ps,atur:d.atur==="nanti"?"nanti":"dulu"});ui.buka=false;return jadi(n+" ditambahkan. Sekarang catat dana masuknya.")}
+  var dn=Math.round(+d.nom||0),nv={id:uid(),nama:n,px:d.px,pxn:p.nama,tgl:d.tgl,persen:ps,atur:d.atur==="nanti"?"nanti":"dulu"};
+  if(dn<0||!/^\d{4}-\d{2}-\d{2}$/.test(d.tgl))return tolak("Periksa tanggal dan total dananya.");
+  if(dn>0&&ui.izin!=="b"+dn+d.tgl&&S.tx.some(function(y){return y.tipe==="in"&&y.nom===dn&&y.kat!==KD&&Math.abs(Date.parse(y.tgl)-Date.parse(d.tgl))<=3*864e5})){ui.izin="b"+dn+d.tgl;return tolak("Sudah ada pemasukan "+rp(dn)+" di sekitar tanggal itu. Kalau itu uang yang sama, kosongkan Total dana, simpan, lalu pakai menu pindahkan. Kalau memang uang lain, tekan Simpan investor sekali lagi.")}
+  e.inv.push(nv);if(dn>0){var bi=uid();S.tx.push({id:bi,tgl:d.tgl,tipe:"in",kat:KD,nom:dn,cat:(JN.masuk+": "+n+" · "+p.nama).slice(0,120),ref:"investor"});e.invm[bi]={i:nv.id}}
+  ui.buka=false;ui.baru={};return jadi(n+" ditambahkan"+(dn>0?" dengan dana masuk "+rp(dn)+".":". Catat dananya kalau sudah diterima."))}
  var v=cari(d.i);if(!v)return tolak("Investor tidak ditemukan.");
  if(f.id==="invPindah"){
   var x=S.tx.filter(function(y){return y.id===d.t})[0];if(!x)return tolak("Pilih transaksi yang akan dipindahkan.");
@@ -6552,7 +6701,7 @@ document.addEventListener("submit",function(ev){
  var nom=Math.round(+d.nom||0),o=hitungInv(v);if(!JN[d.j]||!(nom>0)||!/^\d{4}-\d{2}-\d{2}$/.test(d.tgl))return tolak("Isi tanggal dan nominal lebih dari nol.",d);
  if((d.j==="balik"||d.j==="sesuai")&&nom>o.sisa)return tolak("Melebihi sisa modal "+v.nama+" ("+rp(o.sisa)+"). Untuk pembayaran laba, pilih Bayar bagi hasil.",d);
  var ps=d.persen===""?null:+d.persen;if(ps!=null&&!(ps>=0&&ps<=100))return tolak("Bagi hasil harus antara 0 dan 100 persen.",d);
- if(ps!=null&&ps!==o.persen){v.persen=ps;o=hitungInv(v)}
+ if(ps!=null&&!o.oto&&ps!==o.persen){v.persen=ps;o=hitungInv(v)}
  var kunci=[d.i,d.j,d.tgl,nom].join("|");
  if(ui.izin!==kunci){
   if(mutasi().some(function(m){return m.i===d.i&&m.j===d.j&&m.tgl===d.tgl&&m.nom===nom})){ui.izin=kunci;return tolak("Catatan yang sama persis sudah ada. Tekan Catat dana sekali lagi hanya jika ini memang terpisah.",d)}
