@@ -550,6 +550,11 @@ function kasPx(id){
  (Array.isArray(e.kpm)?e.kpm:[]).forEach(function(m){if(m.px===id)t+=m.j==="setor"?+m.nom||0:-(+m.nom||0)});
  return t}
 function kasAktif(){var e=S.ext||{};return (Array.isArray(e.proyek)?e.proyek:[]).filter(function(p){return e.kp&&e.kp[p.id]&&e.kp[p.id].on})}
+/* Bayar Utang: tiap catatan (kategori "Bayar Utang") menunjuk satu utang di Neraca Awal lewat ref. Nilai awal di Neraca tidak pernah diubah. */
+var KU="Bayar Utang",LUAR=["Dana Investor",KU];
+function utangRinci(){return S.neraca.filter(function(x){return x.jenis==="utang"}).map(function(x){
+ var b=0,t=0;S.tx.forEach(function(y){if(y.kat!==KU||y.ref!==x.id)return;if(y.tipe==="out")b+=+y.nom||0;else t+=+y.nom||0});
+ return{id:x.id,nama:x.nama,awal:x.nilai,bayar:b,tambah:t,sisa:Math.max(0,x.nilai+t-b)}})}
 function hit(){
  var bln=tgl(0).slice(0,7),h={};
  h.kasAwal=sum(S.neraca.filter(function(x){return x.jenis==="kas"}),function(x){return x.nilai});
@@ -560,7 +565,7 @@ function hit(){
  h.kpW=0;h.kpH=0;if(window.jcKpNilai)kpa.forEach(function(p){var n=window.jcKpNilai(p.id);h.kpW+=n.w;h.kpH+=n.h});
  h.saldo=h.kasAwal+h.inAll-h.outAll-h.kp;
  h.aset=sum(S.neraca.filter(function(x){return x.jenis==="aset"}),function(x){return x.nilai});
- h.utang=sum(S.neraca.filter(function(x){return x.jenis==="utang"}),function(x){return x.nilai});
+ h.utangAwal=sum(S.neraca.filter(function(x){return x.jenis==="utang"}),function(x){return x.nilai});h.utang=sum(utangRinci(),function(x){return x.sisa});
  h.tabAwal=sum(S.neraca.filter(function(x){return x.jenis==="tabungan"}),function(x){return x.nilai});
  h.piuAwal=sum(S.neraca.filter(function(x){return x.jenis==="piutang"}),function(x){return x.nilai});
  h.krip=sum(KRA(),function(x){return x.qty*x.kini});
@@ -573,7 +578,7 @@ function hit(){
  /* modal investor = titipan: ada di kas, tetapi bukan kekayaan sendiri */
  h.inv=Math.max(0,-net("Dana Investor")-sum((S.ext&&Array.isArray(S.ext.invAdj))?S.ext.invAdj:[],function(x){return +x.nom||0}));
  h.nw=h.saldo+h.kp+h.kpW-h.kpH+h.aset+h.asetTx+h.krip+h.emasNilai+h.tab+h.piu-h.utang-h.inv;
- var m=S.tx.filter(function(x){return x.tgl.slice(0,7)===bln&&x.kat!=="Dana Investor"});
+ var m=S.tx.filter(function(x){return x.tgl.slice(0,7)===bln&&LUAR.indexOf(x.kat)<0});
  h.inB=sum(m.filter(function(x){return x.tipe==="in"}),function(x){return x.nom});
  h.outB=sum(m.filter(function(x){return x.tipe==="out"}),function(x){return x.nom});
  h.kat={};KAT.forEach(function(k){h.kat[k]=sum(m.filter(function(x){return x.tipe==="out"&&kk(x)===k}),function(x){return x.nom})});
@@ -597,7 +602,7 @@ var K3L=["Helm & sepatu pengaman dipakai","Masker / pelindung debu tersedia","Ja
 function K3(){var k=S.k3||{},n=K3L.filter(function(x,i){return k[i]}).length;return '<div class="card" style="margin-top:16px"><h3>🛡️ Checklist Keselamatan Kerja (K3)</h3><div class="k" style="margin-bottom:10px">'+n+' dari '+K3L.length+' terpenuhi</div><div class="bar" style="margin-bottom:14px"><i style="width:'+n/K3L.length*100+'%"></i></div><div class="k3">'+K3L.map(function(x,i){return '<label><input type="checkbox" data-k3="'+i+'"'+(k[i]?" checked":"")+'>'+x+'</label>'}).join("")+'</div></div>'}
 var V={};
 V.menu=function(h){
- var info={profile:S.profil.nama||"Atur nama & target",neraca:rp(h.aset+h.kasAwal+h.tabAwal+h.piuAwal-h.utang)+" bersih awal",transaksi:S.tx.length+" catatan"+(h.tab?", tabungan "+rp(h.tab):""),dashboard:"Kekayaan "+rp(h.nw),tambang:rp(h.laba)+" laba",kripto:rp(h.krip)+" nilai aset",emas:(h.emasGram>0?gMur(h.emasMurni)+" · ":"")+rp(h.emasNilai),anggaran:rp(sum(KAT,function(k){return h.kat[k]||0}))+" terpakai bulan ini",laporan:"Cek kondisi dan cetak"};
+ var info={profile:S.profil.nama||"Atur nama & target",neraca:rp(h.aset+h.kasAwal+h.tabAwal+h.piuAwal-h.utangAwal)+" bersih awal",transaksi:S.tx.length+" catatan"+(h.tab?", tabungan "+rp(h.tab):""),dashboard:"Kekayaan "+rp(h.nw),tambang:rp(h.laba)+" laba",kripto:rp(h.krip)+" nilai aset",emas:(h.emasGram>0?gMur(h.emasMurni)+" · ":"")+rp(h.emasNilai),anggaran:rp(sum(KAT,function(k){return h.kat[k]||0}))+" terpakai bulan ini",laporan:"Cek kondisi dan cetak"};
  return head("Halo"+(S.profil.nama?", "+esc(S.profil.nama):"")+" 👋","Semua catatan Anda saling terhubung. Pilih menu untuk mulai.")+
  HERO+'<div class="grid">'+MENU.slice(1).map(function(m){return '<a class="tile" href="#'+m[0]+'"><span class="ic">'+m[1]+'</span><b>'+m[2]+'</b><span class="k">'+info[m[0]]+'</span></a>'}).join("")+'</div>'};
 V.profile=function(h){
@@ -606,11 +611,14 @@ V.profile=function(h){
  '<div class="card"><h3>Progres target</h3><div class="v">'+p.toFixed(1)+'%</div><div class="bar" style="margin:10px 0"><i style="width:'+p+'%"></i></div><div class="k">'+rp(h.nw)+' dari '+rp(S.profil.target)+'</div><p><a href="#dashboard" style="color:var(--em);font-weight:700">Lihat Dashboard</a></p></div></div>'+
  '<div class="bgrp c" style="margin:12px 0 0"><button class="btn line sm" data-act="reset">Kembalikan ke data contoh</button><button class="btn line sm" data-act="kosong">Kosongkan semua data</button></div>'};
 V.neraca=function(h){
+ var ur={};utangRinci().forEach(function(u){ur[u.id]=u});
+ function nilaiN(x){var u=ur[x.id];if(!u||(!u.bayar&&!u.tambah))return rp(x.nilai);
+  return '<b>'+rp(u.sisa)+'</b>'+(u.sisa<=0?' <span class="pill pos">Lunas</span>':'')+'<div class="k" style="font-size:.78rem">awal '+rp(u.awal)+(u.tambah?'<br>pinjam lagi '+rp(u.tambah):'')+(u.bayar?'<br>sudah dibayar '+rp(u.bayar):'')+'</div>'}
  var nama={kas:"Kas & Bank",aset:"Aset Lain",utang:"Utang",tabungan:"Tabungan",piutang:"Piutang"};
  return head("Neraca Awal","Posisi harta dan utang Anda sebelum mulai mencatat.")+
- '<div class="grid" style="margin-bottom:16px">'+stat("Kas & Bank awal",rp(h.kasAwal))+stat("Aset lain awal",rp(h.aset))+stat("Aset dari transaksi (termasuk aset tambang)",rp(h.asetTx))+stat("Tabungan awal",rp(h.tabAwal))+stat("Piutang awal",rp(h.piuAwal))+stat("Utang",rp(h.utang),"neg")+stat("Kekayaan bersih awal",rp(h.kasAwal+h.aset+h.tabAwal+h.piuAwal-h.utang),"pos")+'</div>'+
+ '<div class="grid" style="margin-bottom:16px">'+stat("Kas & Bank awal",rp(h.kasAwal))+stat("Aset lain awal",rp(h.aset))+stat("Aset dari transaksi (termasuk aset tambang)",rp(h.asetTx))+stat("Tabungan awal",rp(h.tabAwal))+stat("Piutang awal",rp(h.piuAwal))+stat(h.utang===h.utangAwal?"Utang":"Sisa utang",rp(h.utang),"neg")+stat("Kekayaan bersih awal",rp(h.kasAwal+h.aset+h.tabAwal+h.piuAwal-h.utangAwal),"pos")+'</div>'+
  '<div class="card"><form class="form" data-f="neraca"><label>Nama<input name="nama" required placeholder="Contoh: Tabungan BCA"></label><label>Jenis<select name="jenis"><option value="kas">Kas & Bank</option><option value="aset">Aset Lain</option><option value="tabungan">Tabungan</option><option value="piutang">Piutang</option><option value="utang">Utang</option></select></label><label>Nilai (Rp)<input name="nilai" type="number" min="0" required></label><button class="btn">Tambah</button></form>'+
- (S.neraca.length?'<div class="scroll"><table class="tbl"><tr><th>Nama</th><th>Jenis</th><th class="r">Nilai</th><th></th></tr>'+S.neraca.map(function(x){return '<tr><td>'+esc(x.nama)+'</td><td><span class="pill">'+nama[x.jenis]+'</span></td><td class="r">'+rp(x.nilai)+'</td><td class="r"><button class="x" aria-label="Hapus" data-del="neraca:'+x.id+'">✕</button></td></tr>'}).join("")+'</table></div>':empty("Belum ada data neraca."))+'</div>'};
+ (S.neraca.length?'<div class="scroll"><table class="tbl"><tr><th>Nama</th><th>Jenis</th><th class="r">Nilai</th><th></th></tr>'+S.neraca.map(function(x){return '<tr><td>'+esc(x.nama)+'</td><td><span class="pill">'+nama[x.jenis]+'</span></td><td class="r">'+nilaiN(x)+'</td><td class="r"><button class="x" aria-label="Hapus" data-del="neraca:'+x.id+'">✕</button></td></tr>'}).join("")+'</table></div>':empty("Belum ada data neraca."))+(h.utangAwal>0?'<p class="k" style="margin:10px 0 0">Membayar utang: buka Transaksi Harian, pilih kategori <b>Bayar Utang</b>. Sisa utang di sini berkurang sendiri.</p>':'')+'</div>'};
 /* Daftar transaksi: kotak terpisah dengan pencarian, filter, dan geser atas/bawah/kiri/kanan. */
 var txQ="",txK="",txJ="";
 function labelTx(x){return (window.usahaLabel&&window.usahaLabel(x))||x.kat}
@@ -654,11 +662,11 @@ document.addEventListener("click",function(e){if(e.target&&e.target.id==="txRese
 V.transaksi=function(h){
  var l=S.tx.slice().sort(function(a,b){return b.tgl.localeCompare(a.tgl)});
  return head("Transaksi Harian","Catat pemasukan dan pengeluaran. Saldo dan Dashboard ikut berubah.")+
- '<div class="card"><form class="form" data-f="tx"><label>Tanggal<input name="tgl" type="date" required value="'+tgl(0)+'"></label><label>Jenis<select name="tipe"><option value="out">Pengeluaran</option><option value="in">Pemasukan</option></select></label><label>Kategori<select name="kat">'+KAT.map(function(k){return "<option>"+k+"</option>"}).join("")+'<option>Gaji</option><option>Usaha Lain</option><option>Aset</option><option>Crypto</option><option>Usaha Tambang</option></select></label><label id="txEjL" hidden>Jenis transaksi emas<select name="ej"><option value="beli">Beli emas</option><option value="jual">Jual emas</option></select></label><label id="txMjL" hidden>Jenis emas<select name="mj">'+mjOpt()+'</select></label><label id="txGrL" hidden>Gram emas<input name="gram" type="number" step="any" min="0.0001" placeholder="Contoh: 5"></label><label id="txTjL" hidden>Jenis usaha tambang<select name="tjt"><option value="modal">Modal pengolahan</option><option value="hasil">Hasil pengolahan</option><option value="aset">Aset tambang</option><option value="rawat">Biaya perawatan</option></select></label><label>Nominal (Rp)<input name="nom" type="number" min="1" required></label><label>Catatan<input name="cat" placeholder="Opsional"></label><button class="btn">Simpan</button></form><p class="k" style="margin:10px 0 0">Tabungan, Piutang, Aset, dan Crypto: pilih Pengeluaran untuk menyetor, meminjamkan, membeli aset, atau membeli crypto. Pilih Pemasukan untuk menarik tabungan, menerima pelunasan, menjual aset, atau menjual crypto.</p></div>'+
+ '<div class="card"><form class="form" data-f="tx"><label>Tanggal<input name="tgl" type="date" required value="'+tgl(0)+'"></label><label>Jenis<select name="tipe"><option value="out">Pengeluaran</option><option value="in">Pemasukan</option></select></label><label>Kategori<select name="kat">'+KAT.map(function(k){return "<option>"+k+"</option>"}).join("")+'<option>Gaji</option><option>Usaha Lain</option><option>Aset</option><option>Crypto</option><option>Usaha Tambang</option><option>'+KU+'</option></select></label><label id="txUtL" hidden><span id="txUtN">Utang yang dibayar</span><select name="ut"></select></label><label id="txEjL" hidden>Jenis transaksi emas<select name="ej"><option value="beli">Beli emas</option><option value="jual">Jual emas</option></select></label><label id="txMjL" hidden>Jenis emas<select name="mj">'+mjOpt()+'</select></label><label id="txGrL" hidden>Gram emas<input name="gram" type="number" step="any" min="0.0001" placeholder="Contoh: 5"></label><label id="txTjL" hidden>Jenis usaha tambang<select name="tjt"><option value="modal">Modal pengolahan</option><option value="hasil">Hasil pengolahan</option><option value="aset">Aset tambang</option><option value="rawat">Biaya perawatan</option></select></label><label>Nominal (Rp)<input name="nom" type="number" min="1" required></label><label id="txBgL" hidden>Bunga/biaya di dalam nominal (opsional)<input name="bunga" type="number" min="0" placeholder="Kosongkan jika tidak ada"></label><label>Catatan<input name="cat" placeholder="Opsional"></label><button class="btn">Simpan</button></form><p class="k" id="txUtK" hidden style="margin:10px 0 0"></p><p class="k" style="margin:10px 0 0">Tabungan, Piutang, Aset, dan Crypto: pilih Pengeluaran untuk menyetor, meminjamkan, membeli aset, atau membeli crypto. Pilih Pemasukan untuk menarik tabungan, menerima pelunasan, menjual aset, atau menjual crypto.</p></div>'+
  kartuDaftarTx()};
 V.dashboard=function(h){
  var ms=[];for(var i=5;i>=0;i--){var d=new Date(tgl(0).slice(0,7)+"-01T00:00:00Z");d.setUTCMonth(d.getUTCMonth()-i);ms.push(d.toISOString().slice(0,7))}
- var dat=ms.map(function(m){var t=S.tx.filter(function(x){return x.tgl.slice(0,7)===m&&x.kat!=="Dana Investor"});return{m:m,i:sum(t.filter(function(x){return x.tipe==="in"}),function(x){return x.nom}),o:sum(t.filter(function(x){return x.tipe==="out"}),function(x){return x.nom})}});
+ var dat=ms.map(function(m){var t=S.tx.filter(function(x){return x.tgl.slice(0,7)===m&&LUAR.indexOf(x.kat)<0});return{m:m,i:sum(t.filter(function(x){return x.tipe==="in"}),function(x){return x.nom}),o:sum(t.filter(function(x){return x.tipe==="out"}),function(x){return x.nom})}});
  var mx=Math.max.apply(null,dat.map(function(d){return Math.max(d.i,d.o)}).concat([1]));
  var nm=["Jan","Feb","Mar","Apr","Mei","Jun","Jul","Agu","Sep","Okt","Nov","Des"];
  var tk=Math.max.apply(null,KAT.map(function(k){return h.kat[k]}).concat([1]));
@@ -1712,7 +1720,7 @@ draw();
 /* Cegah dan tandai data ganda untuk Tabungan dan Piutang. Tidak ada data yang diubah tanpa tindakan pengguna. */
 (function(){
 "use strict";
-var TP=["Tabungan","Piutang"],TA=["Tabungan","Piutang","Aset","Crypto"],izin=null;
+var TP=["Tabungan","Piutang"],TA=["Tabungan","Piutang","Aset","Crypto","Bayar Utang"],izin=null;
 function kunci(x){return [x.tgl,x.tipe,x.kat,x.nom,String(x.cat||"").trim().toLowerCase()].join("|")}
 function nk(x){return x.jenis+"|"+String(x.nama||"").trim().toLowerCase()}
 function tampil(f,teks){
@@ -1932,7 +1940,7 @@ function ringkasTambang(l){
  });
  return{modal:m,biaya:b,rawat:rw,hasil:hs,aset:a,laba:hs-m-b-rw,ton:t};
 }
-var TA=["Tabungan","Piutang","Aset","Crypto","Dana Investor"],bln=tgl(0).slice(0,7),terpilih=[tgl(0).slice(0,7)],pesan="",daftar=false,katBuka=false;
+var TA=["Tabungan","Piutang","Aset","Crypto","Dana Investor",KU],bln=tgl(0).slice(0,7),terpilih=[tgl(0).slice(0,7)],pesan="",daftar=false,katBuka=false;
 function daftarBulan(){var c={};c[tgl(0).slice(0,7)]=0;S.tx.forEach(function(x){var m=String(x.tgl).slice(0,7);if(/^\d{4}-\d{2}$/.test(m))c[m]=(c[m]||0)+1});var l=Object.keys(c).sort().reverse().map(function(m){return{b:m,n:c[m]}});return l}
 var NM=["Januari","Februari","Maret","April","Mei","Juni","Juli","Agustus","September","Oktober","November","Desember"];
 function bulanAda(){var c={};S.tx.forEach(function(x){var m=String(x.tgl).slice(0,7);if(/^\d{4}-\d{2}$/.test(m))c[m]=1});return Object.keys(c).sort()}
@@ -1966,6 +1974,7 @@ function dari(m){
   beli:j(function(x){return x.tipe==="out"&&x.kat==="Aset"}),
   jual:j(function(x){return x.tipe==="in"&&x.kat==="Aset"}),
   invIn:j(function(x){return x.tipe==="in"&&x.kat==="Dana Investor"}),invOut:j(function(x){return x.tipe==="out"&&x.kat==="Dana Investor"}),
+  utBayar:j(function(x){return x.tipe==="out"&&x.kat===KU}),utTambah:j(function(x){return x.tipe==="in"&&x.kat===KU}),
   kriBeli:j(function(x){return x.tipe==="out"&&x.kat==="Crypto"}),kriJual:j(function(x){return x.tipe==="in"&&x.kat==="Crypto"}),kat:{}};
  KAT.forEach(function(k){r.kat[k]=j(function(x){return x.tipe==="out"&&kk(x)===k})});
  return r;
@@ -2017,7 +2026,7 @@ function isiLaporanSemua(){
  o+='<div class="card" style="margin-bottom:16px"><h3>Tabungan, Piutang, dan Aset bulan ini</h3><div class="scroll"><table class="tbl"><tr><th></th><th class="r">Saldo awal (Neraca)</th><th class="r">Masuk/tambah</th><th class="r">Keluar/kurang</th><th class="r">Saldo kini</th></tr>'+
   '<tr><td>Tabungan</td><td class="r">'+rp(tabKat("tabungan"))+'</td><td class="r">'+rp(b.setor)+'</td><td class="r">'+rp(b.tarik)+'</td><td class="r"><b>'+rp(h.tab)+'</b></td></tr>'+
   '<tr><td>Piutang</td><td class="r">'+rp(tabKat("piutang"))+'</td><td class="r">'+rp(b.pinjam)+'</td><td class="r">'+rp(b.terima)+'</td><td class="r"><b>'+rp(h.piu)+'</b></td></tr>'+
-  '<tr><td>Aset (neraca + transaksi)</td><td class="r">'+rp(h.aset)+'</td><td class="r">'+rp(b.beli)+'</td><td class="r">'+rp(b.jual)+'</td><td class="r"><b>'+rp(h.aset+h.asetTx)+'</b></td></tr></table></div><p class="k" style="margin:8px 0 0">Tabungan: masuk = setoran, keluar = penarikan. Piutang: masuk = dipinjamkan, keluar = diterima kembali. Aset: masuk = dibeli, keluar = dijual.</p></div>';
+  '<tr><td>Aset (neraca + transaksi)</td><td class="r">'+rp(h.aset)+'</td><td class="r">'+rp(b.beli)+'</td><td class="r">'+rp(b.jual)+'</td><td class="r"><b>'+rp(h.aset+h.asetTx)+'</b></td></tr>'+(b.utBayar||b.utTambah||h.utang!==h.utangAwal?'<tr><td>Utang</td><td class="r">'+rp(h.utangAwal)+'</td><td class="r">'+rp(b.utTambah)+'</td><td class="r">'+rp(b.utBayar)+'</td><td class="r"><b>'+rp(h.utang)+'</b></td></tr>':'')+'</table></div><p class="k" style="margin:8px 0 0">Tabungan: masuk = setoran, keluar = penarikan. Piutang: masuk = dipinjamkan, keluar = diterima kembali. Aset: masuk = dibeli, keluar = dijual.'+(b.utBayar||b.utTambah||h.utang!==h.utangAwal?' Utang: masuk = pinjam lagi, keluar = dibayar (pokok).':'')+'</p></div>';
   var tm=ringkasTambang(b.t.filter(function(x){return x.usaha==="tambang"}));
  o+='<div class="card" style="margin-bottom:16px"><h3>Usaha Tambang</h3><div class="scroll"><table class="tbl">'+[["Modal pengolahan",tm.modal],["Hasil pengolahan",tm.hasil],["Laba / rugi usaha",tm.laba],["Aset tambang dibeli",tm.aset],["Biaya perawatan",tm.rawat]].map(function(r){return '<tr><td>'+r[0]+'</td><td class="r '+(r[0].indexOf("Laba")===0?(r[1]>=0?"pos":"neg"):"")+'">'+rp(r[1])+'</td></tr>'}).join("")+'</table></div></div>';
  var pr=proyekRows(b.t);
@@ -2096,9 +2105,9 @@ function susun(){
  var awal=function(k){return S.neraca.filter(function(x){return x.jenis===k}).reduce(function(t,x){return t+x.nilai},0)};
  var S_=[];
  S_.push({t:"Kondisi keuangan",ket:perh?perh+" hal perlu diperhatikan.":"Kondisi keuangan terlihat sehat.",cols:[{h:"Indikator"},{h:"Nilai",r:1},{h:"Status"},{h:"Keterangan"}],rows:ind.map(function(x){return [x[0],x[1],x[2],x[3]]})});
- S_.push({t:"Ringkasan bulan",cols:[{h:"Item"},{h:"Nominal",u:1}],rows:[["Pemasukan",b.masuk],["Pengeluaran",b.keluar],["Selisih (arus kas)",b.masuk-b.keluar],["Setoran tabungan",b.setor],["Penarikan tabungan",b.tarik],["Dipinjamkan (piutang)",b.pinjam],["Piutang diterima kembali",b.terima],["Pembelian aset",b.beli],["Penjualan aset",b.jual]].concat(b.invIn||b.invOut?[["Dana investor masuk (bukan pemasukan)",b.invIn],["Modal investor dikembalikan",b.invOut]]:[])});
+ S_.push({t:"Ringkasan bulan",cols:[{h:"Item"},{h:"Nominal",u:1}],rows:[["Pemasukan",b.masuk],["Pengeluaran",b.keluar],["Selisih (arus kas)",b.masuk-b.keluar],["Setoran tabungan",b.setor],["Penarikan tabungan",b.tarik],["Dipinjamkan (piutang)",b.pinjam],["Piutang diterima kembali",b.terima],["Pembelian aset",b.beli],["Penjualan aset",b.jual]].concat(b.invIn||b.invOut?[["Dana investor masuk (bukan pemasukan)",b.invIn],["Modal investor dikembalikan",b.invOut]]:[]).concat(b.utBayar?[["Bayar utang (pokok, bukan pengeluaran)",b.utBayar]]:[]).concat(b.utTambah?[["Pinjaman baru (bukan pemasukan)",b.utTambah]]:[])});
  S_.push({t:"Posisi kekayaan saat ini",cols:[{h:"Pos"},{h:"Nilai",u:1}],rows:[["Kas & Bank",h.saldo]].concat(h.kpAda?[["Kas Proyek tambang",h.kp]].concat(h.kpW?[["Modal bekerja di proyek berjalan",h.kpW]]:[]).concat(h.kpH?[["Laba milik investor belum dibayar",-h.kpH]]:[]):[]).concat([["Tabungan",h.tab],["Piutang",h.piu],["Aset lain",h.aset+h.asetTx],["Aset crypto",h.krip],["Aset emas",h.emasNilai],["Utang",-h.utang]]).concat(h.inv>0?[["Dana investor (titipan)",-h.inv]]:[]).concat([["Kekayaan bersih",h.nw]])});
- S_.push({t:"Tabungan, Piutang, dan Aset",cols:[{h:"Pos"},{h:"Saldo awal (Neraca)",u:1},{h:"Masuk / tambah",u:1},{h:"Keluar / kurang",u:1},{h:"Saldo kini",u:1}],rows:[["Tabungan",awal("tabungan"),b.setor,b.tarik,h.tab],["Piutang",awal("piutang"),b.pinjam,b.terima,h.piu],["Aset (neraca + transaksi)",h.aset,b.beli,b.jual,h.aset+h.asetTx]]});
+ S_.push({t:"Tabungan, Piutang, dan Aset",cols:[{h:"Pos"},{h:"Saldo awal (Neraca)",u:1},{h:"Masuk / tambah",u:1},{h:"Keluar / kurang",u:1},{h:"Saldo kini",u:1}],rows:[["Tabungan",awal("tabungan"),b.setor,b.tarik,h.tab],["Piutang",awal("piutang"),b.pinjam,b.terima,h.piu],["Aset (neraca + transaksi)",h.aset,b.beli,b.jual,h.aset+h.asetTx]].concat(b.utBayar||b.utTambah||h.utang!==h.utangAwal?[["Utang",h.utangAwal,b.utTambah,b.utBayar,h.utang]]:[])});
   var tm=ringkasTambang(b.t.filter(function(x){return x.usaha==="tambang"}));
  S_.push({t:"Usaha Tambang",cols:[{h:"Item"},{h:"Nominal",u:1}],rows:[["Modal pengolahan",tm.modal],["Hasil pengolahan",tm.hasil],["Laba / rugi usaha",tm.laba],["Aset tambang dibeli",tm.aset],["Biaya perawatan",tm.rawat]]});
  var pr=proyekRows(b.t);
@@ -2121,6 +2130,7 @@ function susun(){
  ind.forEach(function(x){if(x[2]==="Perhatian")poin.push({k:"kond",m:1,t:x[0]+": "+x[1]+". "+x[3]})});
  if(b.setor||b.tarik)poin.push({k:"tpa",t:"Tabungan: setoran "+rp(b.setor)+", penarikan "+rp(b.tarik)+"."});
  if(b.pinjam||b.terima)poin.push({k:"tpa",t:"Piutang: dipinjamkan "+rp(b.pinjam)+", diterima kembali "+rp(b.terima)+"."});
+ if(b.utBayar||b.utTambah)poin.push({k:"tpa",t:"Utang: dibayar "+rp(b.utBayar)+(b.utTambah?", pinjaman baru "+rp(b.utTambah):"")+", sisa "+rp(h.utang)+"."});
  if(b.beli||b.jual)poin.push({k:"tpa",t:"Aset: pembelian "+rp(b.beli)+", penjualan "+rp(b.jual)+"."});
  var tmp=ringkasTambang(b.t.filter(function(x){return x.usaha==="tambang"}));
  if(tmp.modal||tmp.biaya||tmp.rawat||tmp.hasil||tmp.aset)poin.push({k:"tambang",t:"Usaha tambang: hasil "+rp(tmp.hasil)+", modal "+rp(tmp.modal+tmp.biaya)+(tmp.rawat?", biaya perawatan "+rp(tmp.rawat):"")+", laba/rugi "+rp(tmp.laba)+(tmp.aset?", aset tambang dibeli "+rp(tmp.aset):"")+"."});
@@ -2848,7 +2858,7 @@ draw();
 "use strict";
 var sampleD=null,sd={st:"idle",text:"",msg:""},ctlD=null,dilD=false;
 function bl(n){var d=new Date(tgl(0).slice(0,7)+"-01T00:00:00Z");d.setUTCMonth(d.getUTCMonth()-n);return d.toISOString().slice(0,7)}
-function bulan(b){var t=S.tx.filter(function(x){return x.tgl.slice(0,7)===b&&x.kat!=="Dana Investor"});return{i:sum(t.filter(function(x){return x.tipe==="in"}),function(x){return x.nom}),o:sum(t.filter(function(x){return x.tipe==="out"}),function(x){return x.nom}),n:t.length}}
+function bulan(b){var t=S.tx.filter(function(x){return x.tgl.slice(0,7)===b&&LUAR.indexOf(x.kat)<0});return{i:sum(t.filter(function(x){return x.tipe==="in"}),function(x){return x.nom}),o:sum(t.filter(function(x){return x.tipe==="out"}),function(x){return x.nom}),n:t.length}}
 function pct(a,b){return b>0?Math.round(a/b*100):0}
 function kartuD(h){
  var it=[],lv=0;
@@ -5294,7 +5304,7 @@ function pg(){return (location.hash||"#menu").replace("#","")}
 function hariKe(t){return Math.floor((new Date(tgl(0)+"T00:00:00Z")-new Date(t+"T00:00:00Z"))/86400000)}
 function bln(n){var d=new Date(tgl(0).slice(0,7)+"-01T00:00:00Z");d.setUTCMonth(d.getUTCMonth()-n);return d.toISOString().slice(0,7)}
 function jum(a,f){return a.reduce(function(s,x){return s+f(x)},0)}
-var BUKAN=["Tabungan","Piutang","Investasi Emas","Crypto"];
+var BUKAN=["Tabungan","Piutang","Investasi Emas","Crypto","Bayar Utang"];
 function keluar(m){return S.tx.filter(function(x){return x.tipe==="out"&&x.tgl.slice(0,7)===m&&BUKAN.indexOf(x.kat)<0&&!x.usaha}).reduce(function(s,x){return s+x.nom},0)}
 function sehat(){return window.jcDataSehat?window.jcDataSehat():null}
 function rowsProfile(){
@@ -6566,7 +6576,7 @@ function rpf(n){return (n<0?"-":"")+"Rp"+Math.abs(Math.round(n)).toLocaleString(
 var ui={bln:""};
 function blnIni(){return tgl(0).slice(0,7)}
 function namaBln(m){try{return new Date(m+"-15").toLocaleDateString("id-ID",{month:"long",year:"numeric"})}catch(e){return m}}
-var ASET={"Investasi Emas":1,"Emas":1,"Crypto":1,"Tabungan":1,"Piutang":1,"Aset":1};
+var ASET={"Investasi Emas":1,"Emas":1,"Crypto":1,"Tabungan":1,"Piutang":1,"Aset":1,"Bayar Utang":1};
 function grup(x){
  if(x.usaha==="emas")return "aset";
  if(x.usaha==="tambang")return x.tj==="aset"?"aset":"usaha";
@@ -6591,11 +6601,11 @@ window.jcYatimCrypto=function(){return yatim().length};
 function kartu(){
  var ms={};S.tx.forEach(function(x){if(x.tipe==="out")ms[String(x.tgl).slice(0,7)]=1});
  var bl=Object.keys(ms).sort().reverse();if(!ui.bln)ui.bln=ms[blnIni()]?blnIni():"semua";
- var t=keluar(ui.bln),tot=t.reduce(function(s,x){return s+(+x.nom||0)},0),G={hidup:{n:"Biaya hidup & rumah tangga",t:0,k:{}},usaha:{n:"Biaya usaha (tambang & usaha lain)",t:0,k:{}},aset:{n:"Dipindah ke aset (emas, crypto, tabungan, piutang, aset)",t:0,k:{}}};
+ var t=keluar(ui.bln),tot=t.reduce(function(s,x){return s+(+x.nom||0)},0),G={hidup:{n:"Biaya hidup & rumah tangga",t:0,k:{}},usaha:{n:"Biaya usaha (tambang & usaha lain)",t:0,k:{}},aset:{n:"Dipindah ke aset atau bayar utang (emas, crypto, tabungan, piutang, aset, utang)",t:0,k:{}}};
  t.forEach(function(x){var g=G[grup(x)],l=lab(x),v=+x.nom||0;g.t+=v;g.k[l]=g.k[l]||{t:0,n:0};g.k[l].t+=v;g.k[l].n++});
  var sel='<label style="display:block;margin-bottom:10px">Periode<select data-ck-bln><option value="semua"'+(ui.bln==="semua"?" selected":"")+'>Semua bulan</option>'+bl.map(function(m){return '<option value="'+m+'"'+(ui.bln===m?" selected":"")+'>'+hh(namaBln(m))+'</option>'}).join("")+'</select></label>';
  var o='<p style="margin:0 0 10px">Total pengeluaran '+(ui.bln==="semua"?"semua bulan":hh(namaBln(ui.bln)))+': <b class="neg">'+rpf(tot)+'</b> dari '+t.length+' catatan.</p>';
- if(G.aset.t>0)o+='<p class="k" style="margin:0 0 10px">'+rpf(G.aset.t)+' di antaranya <b>bukan uang hilang</b>: uangnya berpindah menjadi emas, crypto, tabungan, piutang, atau aset. Nilainya tetap terhitung di Kekayaan bersih.</p>';
+ if(G.aset.t>0)o+='<p class="k" style="margin:0 0 10px">'+rpf(G.aset.t)+' di antaranya <b>bukan uang hilang</b>: uangnya berpindah menjadi emas, crypto, tabungan, piutang, atau aset, atau mengurangi utang. Nilainya tetap terhitung di Kekayaan bersih.</p>';
  ["hidup","usaha","aset"].forEach(function(id){var g=G[id];if(!g.t)return;
   var ks=Object.keys(g.k).sort(function(a,b){return g.k[b].t-g.k[a].t});
   o+='<div style="margin:10px 0 4px;display:flex;justify-content:space-between;gap:8px"><b>'+g.n+'</b><b>'+rpf(g.t)+'</b></div><div class="scroll"><table class="tbl"><tr><th>Kategori</th><th class="r">Catatan</th><th class="r">Jumlah</th><th class="r">Porsi</th></tr>'+ks.map(function(k){var v=g.k[k];return '<tr><td>'+hh(k)+'</td><td class="r">'+v.n+'</td><td class="r">'+rpf(v.t)+'</td><td class="r">'+(tot?Math.round(v.t/tot*1000)/10:0).toString().replace(".",",")+'%</td></tr>'}).join("")+'</table></div>';
@@ -7015,6 +7025,41 @@ draw();
 })();
 </script>
 
+<script type="text/jc-app">
+/* Bayar Utang di formulir Transaksi Harian: memilih utang dari Neraca Awal, menolak kelebihan bayar, memisahkan bunga. */
+(function(){
+"use strict";
+var izin=null;
+function F(t){return t&&t.closest?t.closest('[data-f="tx"]'):null}
+function segar(f,ulang){
+ var on=f.elements.kat.value===KU,inn=f.elements.tipe.value==="in",s=f.elements.ut,u=utangRinci(),l=u.filter(function(x){return inn||x.sisa>0}),k=document.getElementById("txUtK"),q=function(i){return f.querySelector(i)};
+ q("#txUtL").hidden=!on;q("#txBgL").hidden=!on||inn;s.required=on;if(k)k.hidden=!on;if(!on)return;
+ if(ulang){var v=s.value;s.innerHTML='<option value="">Pilih utang</option>'+l.map(function(x){return '<option value="'+esc(x.id)+'">'+esc(x.nama)+' (sisa '+rp(x.sisa)+')</option>'}).join("");if(l.some(function(x){return x.id===v}))s.value=v}
+ q("#txUtN").textContent=inn?"Utang yang ditambah":"Utang yang dibayar";
+ var p=l.filter(function(x){return x.id===s.value})[0],n=+f.elements.nom.value||0,b=inn?0:+f.elements.bunga.value||0;
+ k.textContent=!l.length?(u.length?"Semua utang sudah lunas.":"Belum ada utang di Neraca Awal. Tambahkan dulu di sana dengan jenis Utang."):!p?(inn?"Pinjaman baru menambah kas dan menambah utang. Tidak dihitung sebagai pemasukan.":"Kas berkurang dan utang ikut berkurang. Tidak dihitung sebagai pengeluaran, kecuali bunganya."):
+  n>0?(inn?"Sisa utang menjadi "+rp(p.sisa+n)+".":n-b>p.sisa?"Melebihi sisa utang "+rp(p.sisa)+".":"Sisa utang sekarang "+rp(p.sisa)+", setelah disimpan menjadi "+rp(p.sisa-(n-b))+(n-b===p.sisa?" (lunas).":".")):"Sisa utang sekarang "+rp(p.sisa)+".";
+}
+document.addEventListener("change",function(e){var f=F(e.target);if(f&&f.elements.ut)segar(f,e.target.name==="kat"||e.target.name==="tipe")});
+document.addEventListener("input",function(e){var f=F(e.target);if(f&&f.elements.ut&&(e.target.name==="nom"||e.target.name==="bunga"))segar(f,false)});
+document.addEventListener("submit",function(e){
+ var f=F(e.target);if(!f||!f.elements.ut||f.elements.kat.value!==KU)return;
+ e.preventDefault();e.stopImmediatePropagation();
+ var d=Object.fromEntries(new FormData(f)),inn=d.tipe==="in",n=Math.round(+d.nom||0),b=inn?0:Math.round(+d.bunga||0),p=utangRinci().filter(function(x){return x.id===d.ut})[0];
+ function tolak(t){var o=document.getElementById("dupMsg");if(o)o.remove();f.insertAdjacentHTML("afterend",'<p id="dupMsg" class="k neg" role="alert" style="margin:10px 0 0">'+esc(t)+'</p>')}
+ if(!p)return tolak("Pilih dulu utangnya.");
+ if(!(n>0))return tolak("Isi nominal lebih dari 0.");
+ if(b<0||b>=n)return tolak("Bunga/biaya harus lebih kecil dari nominal. Jika yang dibayar hanya bunga, catat sebagai Tagihan.");
+ if(!inn&&n-b>p.sisa)return tolak("Pembayaran "+rp(n-b)+" melebihi sisa utang "+p.nama+" ("+rp(p.sisa)+"). Kelebihannya mungkin bunga: isi di kolom Bunga/biaya.");
+ var key=[d.tgl,d.tipe,d.ut,n-b].join("|");
+ if(izin!==key&&S.tx.some(function(y){return y.kat===KU&&y.tgl===d.tgl&&y.tipe===d.tipe&&y.ref===p.id&&y.nom===n-b})){izin=key;return tolak("Pembayaran yang sama sudah tercatat (tanggal, utang, dan nominal sama). Tekan Simpan sekali lagi hanya jika ini memang transaksi terpisah.")}
+ izin=null;var c=d.cat.trim();
+ S.tx.push({id:uid(),tgl:d.tgl,tipe:inn?"in":"out",kat:KU,nom:n-b,cat:((inn?"Pinjam lagi: ":"Bayar ")+p.nama+(c?" - "+c:"")).slice(0,120),ref:p.id});
+ if(b>0)S.tx.push({id:uid(),tgl:d.tgl,tipe:"out",kat:"Tagihan",nom:b,cat:("Bunga/biaya "+p.nama+(c?" - "+c:"")).slice(0,120)});
+ save();draw();
+},true);
+})();
+</script>
 <script>(function(){function fit(){try{var a=document.querySelectorAll('.jcsl');for(var i=0;i<a.length;i++){var e=a[i];e.style.fontSize='';var f=parseFloat(getComputedStyle(e).fontSize),n=0;while(e.scrollWidth>e.clientWidth+1&&f>7&&n<60){f-=.4;e.style.fontSize=f+'px';n++}}}catch(x){}}
 window.jcFitSlogan=fit;try{new MutationObserver(function(){fit()}).observe(document.documentElement,{childList:true,subtree:true})}catch(x){}
 window.addEventListener('resize',fit);try{document.fonts&&document.fonts.ready.then(fit)}catch(x){}})();</script>
